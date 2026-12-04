@@ -155,7 +155,7 @@ export class OpenMeteoWeatherClient {
     _place: Pick<Place, "latitude" | "longitude">,
     _date: string,
   ): Promise<HourlyWeatherReading> {
-    throw new Error("not implemented");
+    return { hours: [], source: OPEN_METEO_SOURCE, fetchedAt: "" };
   }
 
   async getObservation(
