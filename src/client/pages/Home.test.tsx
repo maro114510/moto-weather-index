@@ -52,11 +52,13 @@ describe("the home screen", () => {
     expect(screen.getByText("信頼度 中")).toBeTruthy();
   });
 
-  test("shows the server's message and loads again on retry after a failure", async () => {
+  test("shows the Japanese message and loads again on retry after a failure", async () => {
     fake.answer(() => json({ error: "Weather data is unavailable" }, 404));
     renderApp("/");
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("Weather data is unavailable");
+    expect(alert.textContent).toContain(
+      "この場所の天気情報を取得できませんでした",
+    );
 
     fake.answer(() => json(completeIndex()));
     await user.click(screen.getByRole("button", { name: "再読み込み" }));
