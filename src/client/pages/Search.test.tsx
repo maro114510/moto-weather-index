@@ -8,7 +8,7 @@ import {
 } from "bun:test";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { completeIndex } from "../testing/fixtures";
+import { completeIndex, weekOf } from "../testing/fixtures";
 import { installFakeApi, json } from "../testing/network";
 import { renderApp } from "../testing/render";
 
@@ -160,5 +160,86 @@ describe("the search screen", () => {
     const url = fake.requests.at(-1);
     expect(url?.searchParams.get("date")).toBe("2026-11-23");
     expect(url?.searchParams.get("hour")).toBe("6");
+  });
+});
+
+describe("the place a rider chooses in the search", () => {
+  const hakone = {
+    name: "箱根町",
+    latitude: 35.2326,
+    longitude: 139.1069,
+    region: "神奈川県 足柄下郡",
+  };
+
+  function answerWithEchoedPlace() {
+    fake.answer((url) => {
+      if (url.pathname === "/api/places") return json({ places: [hakone] });
+      const place = {
+        name: url.searchParams.get("name") ?? "",
+        latitude: Number(url.searchParams.get("lat")),
+        longitude: Number(url.searchParams.get("lon")),
+      };
+      return url.pathname === "/api/horizon"
+        ? json({
+            place,
+            days: weekOf(["2026-11-20"], () => ({ place })),
+          })
+        : json(completeIndex({ place }));
+    });
+  }
+
+  async function chooseHakone() {
+    await search("箱根");
+    await user.click(await screen.findByRole("button", { name: /箱根町/ }));
+    await screen.findByRole("list", { name: "要素別の点数" });
+  }
+
+  test("is the place the calendar asks the week of", async () => {
+    answerWithEchoedPlace();
+    renderApp("/search");
+    await chooseHakone();
+
+    await user.click(screen.getByRole("link", { name: "カレンダー" }));
+
+    await screen.findByRole("list", { name: "1週間の指数" });
+    const url = fake.requests.at(-1);
+    expect(url?.pathname).toBe("/api/horizon");
+    expect(url?.searchParams.get("lat")).toBe("35.2326");
+    expect(url?.searchParams.get("lon")).toBe("139.1069");
+  });
+
+  test("is the place home shows again after the application is loaded anew", async () => {
+    answerWithEchoedPlace();
+    const first = renderApp("/search");
+    await chooseHakone();
+    first.unmount();
+
+    renderApp("/");
+
+    expect(
+      (await screen.findByRole("heading", { name: "箱根町" })).textContent,
+    ).toBe("箱根町");
+  });
+
+  test("replaces the stored current location as the place", async () => {
+    window.localStorage.setItem("mwi.consent", JSON.stringify("granted"));
+    window.localStorage.setItem(
+      "mwi.location",
+      JSON.stringify({
+        latitude: 34.6937,
+        longitude: 135.5023,
+        savedAt: Date.now(),
+      }),
+    );
+    answerWithEchoedPlace();
+    renderApp("/search");
+    await chooseHakone();
+
+    await user.click(screen.getByRole("link", { name: "ホーム" }));
+
+    expect(
+      (await screen.findByRole("heading", { name: "箱根町" })).textContent,
+    ).toBe("箱根町");
+    expect(fake.requests.at(-1)?.searchParams.get("lat")).toBe("35.2326");
   });
 });
