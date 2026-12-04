@@ -1,3 +1,5 @@
+import { PageTitle } from "../components/PageTitle";
+
 const section = "space-y-3";
 const h2 = "font-semibold text-2xl text-blue-700";
 const list = "ml-4 list-decimal space-y-2 text-slate-700";
@@ -5,6 +7,7 @@ const list = "ml-4 list-decimal space-y-2 text-slate-700";
 export function TermsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-8">
+      <PageTitle name="利用規約" />
       <h1 className="text-center font-bold text-3xl">利用規約</h1>
 
       <section className={section}>

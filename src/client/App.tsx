@@ -1,5 +1,6 @@
 import { BrowserRouter, Link, Route, Routes } from "react-router";
 import { Layout } from "./components/Layout";
+import { PageTitle } from "./components/PageTitle";
 import { CalendarPage } from "./pages/Calendar";
 import { DetailsPage } from "./pages/Details";
 import { HomePage } from "./pages/Home";
@@ -12,6 +13,7 @@ import { PlaceProvider } from "./place";
 function NotFoundPage() {
   return (
     <div className="space-y-4 text-center">
+      <PageTitle name="ページが見つかりません" />
       <h1 className="font-bold text-2xl">ページが見つかりません</h1>
       <Link to="/" className="text-sky-700 underline">
         ホームへ戻る

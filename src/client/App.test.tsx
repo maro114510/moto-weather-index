@@ -134,7 +134,9 @@ describe("moving focus to the heading on navigation", () => {
     renderApp("/settings");
 
     const nav = screen.getByRole("navigation", { name: "メイン" });
-    await userEvent.click(within(nav).getByRole("link", { name: "カレンダー" }));
+    await userEvent.click(
+      within(nav).getByRole("link", { name: "カレンダー" }),
+    );
 
     const heading = await screen.findByRole("heading", {
       level: 1,

@@ -1,6 +1,6 @@
 import { CalendarDays, House, Search, Settings } from "lucide-react";
-import type { ReactNode } from "react";
-import { Link, NavLink } from "react-router";
+import { type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { Link, NavLink, useLocation } from "react-router";
 
 const NAV_ITEMS = [
   { to: "/", label: "ホーム", icon: House },
@@ -9,7 +9,28 @@ const NAV_ITEMS = [
   { to: "/settings", label: "設定", icon: Settings },
 ] as const;
 
+/**
+ * Moves focus to the screen's main heading when the path changes, so a screen
+ * reader announces the new screen. The first load keeps the browser's default.
+ */
+function useFocusHeadingOnNavigation(main: RefObject<HTMLElement | null>) {
+  const { pathname } = useLocation();
+  const shown = useRef(pathname);
+
+  useEffect(() => {
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    const heading = main.current?.querySelector("h1");
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus();
+  }, [pathname, main]);
+}
+
 export function Layout({ children }: { children: ReactNode }) {
+  const main = useRef<HTMLElement>(null);
+  useFocusHeadingOnNavigation(main);
+
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-br from-blue-50 to-green-50 text-slate-800">
       <header className="sticky top-0 z-10 border-slate-200 border-b bg-white/80 backdrop-blur">
@@ -39,7 +60,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+      <main ref={main} className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
         {children}
       </main>
 
