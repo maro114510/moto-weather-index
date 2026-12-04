@@ -127,14 +127,21 @@ describe("TouringIndexService.indexAt", () => {
     expect(second.place.name).toBe("近所");
   });
 
-  test("makes one upstream call for two hours of the same place and day", async () => {
+  test("makes one upstream call for two hours of the same place and day, and a second for another day", async () => {
     const { source, calls } = fakeSource();
     const service = serviceWith(source, memoryCache().cache);
 
     await service.indexAt(shibuya, { ...tenOClock, hour: 11 });
     await service.indexAt(shibuya, { ...tenOClock, hour: 12 });
-
     expect(calls.hourly).toBe(1);
+
+    await service.indexAt(shibuya, {
+      ...tenOClock,
+      date: "2026-11-21",
+      hour: 11,
+    });
+
+    expect(calls.hourly).toBe(2);
   });
 
   test("asks again for another day or for a place that rounds elsewhere", async () => {
