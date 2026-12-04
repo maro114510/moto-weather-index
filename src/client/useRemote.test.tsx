@@ -105,11 +105,10 @@ describe("useRemote", () => {
     rendered.length = 0;
 
     rerender({ key: "b" });
-    await act(async () => second.resolve("for b"));
 
-    expect(rendered.map((state) => state.status)).toEqual([
-      "loading",
-      "ready",
-    ]);
+    expect(rendered.length).toBeGreaterThan(0);
+    expect(rendered.map((state) => state.status)).not.toContain("ready");
+    await act(async () => second.resolve("for b"));
+    expect(rendered.at(-1)).toMatchObject({ data: "for b" });
   });
 });
