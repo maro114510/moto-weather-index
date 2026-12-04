@@ -1,13 +1,31 @@
 import type { ReactNode } from "react";
 import type { Remote } from "../useRemote";
 
+/**
+ * `className` styles a wrapper around every state, so a caller can reserve
+ * the room its data takes and the page does not move as the state changes.
+ */
 export function RemoteView<T>({
   state,
+  className,
   children,
 }: {
   state: Remote<T> & { reload: () => void };
+  className?: string;
   children: (data: T) => ReactNode;
 }) {
+  const body = renderState(state, children);
+  return className === undefined ? (
+    body
+  ) : (
+    <div className={className}>{body}</div>
+  );
+}
+
+function renderState<T>(
+  state: Remote<T> & { reload: () => void },
+  children: (data: T) => ReactNode,
+) {
   if (state.status === "loading") {
     return (
       <p
