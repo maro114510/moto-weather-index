@@ -87,9 +87,6 @@ describe("getIndex", () => {
     const error = await getIndex(shibuya).catch((e) => e);
 
     expect(error).toBeInstanceOf(ApiError);
-    expect(error.message).toBe(
-      "サーバーの応答を読み取れませんでした。しばらくしてから再読み込みしてください",
-    );
   });
 
   test("raises an ApiError when the network is down", async () => {

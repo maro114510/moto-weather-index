@@ -77,10 +77,7 @@ async function request<S extends z.ZodType>(
   const body: unknown = await response.json().catch(() => undefined);
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
-    throw new ApiError(
-      `サーバーの応答を読み取れませんでした。${RETRY_LATER}`,
-      response.status,
-    );
+    throw new ApiError("サーバーの応答を読み取れませんでした", response.status);
   }
   return parsed.data;
 }
