@@ -129,6 +129,71 @@ test("a rider plans the coming week", async ({ page }) => {
   ).toHaveAttribute("href", `/details/${dates[3]}`);
 });
 
+test("a rider plans the week of a searched place", async ({ page }) => {
+  const hakone = {
+    name: "箱根町",
+    latitude: 35.2326,
+    longitude: 139.1069,
+    region: "神奈川県 足柄下郡",
+  };
+  const placeOf = (url: string) => {
+    const query = new URL(url).searchParams;
+    return {
+      name: query.get("name") ?? "",
+      latitude: Number(query.get("lat")),
+      longitude: Number(query.get("lon")),
+    };
+  };
+  await page.route("**/api/**", (route) => {
+    const { pathname } = new URL(route.request().url());
+    const requested = placeOf(route.request().url());
+    if (pathname === "/api/places")
+      return route.fulfill({ json: { places: [hakone] } });
+    if (pathname === "/api/horizon") {
+      return route.fulfill({
+        json: {
+          place: requested,
+          days: Array.from({ length: 7 }, (_, i) =>
+            index({
+              place: requested,
+              target: {
+                type: "day",
+                date: new Date(Date.UTC(2026, 10, 20 + i))
+                  .toISOString()
+                  .slice(0, 10),
+              },
+            }),
+          ),
+        },
+      });
+    }
+    if (pathname === "/api/index") {
+      return route.fulfill({ json: index({ place: requested }) });
+    }
+    return route.fulfill({ status: 404, json: { error: "not stubbed" } });
+  });
+
+  await page.goto("/search");
+  await page.getByRole("searchbox", { name: "地名" }).fill("箱根");
+  await page.getByRole("button", { name: "検索" }).click();
+  await page.getByRole("button", { name: /箱根町/ }).click();
+  await page
+    .getByRole("navigation", { name: "メイン" })
+    .getByRole("link", { name: "カレンダー" })
+    .click();
+
+  await expect(
+    page.getByText("箱根町の今日から1週間の予報です。"),
+  ).toBeVisible();
+
+  await page.reload();
+  await page
+    .getByRole("navigation", { name: "メイン" })
+    .getByRole("link", { name: "ホーム" })
+    .click();
+  await expect(page.getByRole("heading", { name: "箱根町" })).toBeVisible();
+});
+
 test("a client route opens directly and an unknown one says so", async ({
   page,
 }) => {
