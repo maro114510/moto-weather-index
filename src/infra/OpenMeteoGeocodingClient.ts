@@ -43,10 +43,16 @@ export class OpenMeteoGeocodingClient {
     const found = await this.lookup(query);
     if (found.length > 0) return found;
 
-    const retried = await Promise.all(
+    const retried = await Promise.allSettled(
       MUNICIPAL_SUFFIXES.map((suffix) => this.lookup(query + suffix)),
     );
-    return dedupe(retried.flat()).slice(0, MAX_CANDIDATES);
+    const candidates = dedupe(
+      retried.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
+    );
+    // Empty only when every lookup completed: a failed one may have held the place.
+    const failed = retried.find((r) => r.status === "rejected");
+    if (candidates.length === 0 && failed) throw failed.reason;
+    return candidates.slice(0, MAX_CANDIDATES);
   }
 
   private async lookup(name: string): Promise<PlaceCandidate[]> {
