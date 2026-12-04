@@ -35,6 +35,9 @@ function fakeSource(
       calls.moment++;
       return { observation, source: "Open-Meteo", fetchedAt };
     },
+    async getHourlyObservations(): Promise<never> {
+      throw new Error("unused");
+    },
     async getDailyObservations(): Promise<DailyWeatherReading> {
       calls.daily++;
       return {
@@ -195,6 +198,9 @@ describe("TouringIndexService.indexAt", () => {
         throw new HttpError(503, "Weather provider is unavailable", {
           code: ERROR_CODES.WEATHER_UPSTREAM_UNAVAILABLE,
         });
+      },
+      async getHourlyObservations() {
+        throw new Error("unused");
       },
       async getDailyObservations() {
         throw new Error("unused");

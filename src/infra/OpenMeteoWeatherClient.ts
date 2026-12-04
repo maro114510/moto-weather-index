@@ -28,6 +28,12 @@ export interface WeatherReading {
   fetchedAt: string;
 }
 
+export interface HourlyWeatherReading {
+  hours: { hour: number; observation: Observation }[];
+  source: string;
+  fetchedAt: string;
+}
+
 export interface DailyWeatherReading {
   days: { date: string; observation: Observation }[];
   source: string;
@@ -143,6 +149,13 @@ export class OpenMeteoWeatherClient {
       throw error;
     }
     return parseResponse(HourlyAirQualitySchema, body).hourly;
+  }
+
+  async getHourlyObservations(
+    _place: Pick<Place, "latitude" | "longitude">,
+    _date: string,
+  ): Promise<HourlyWeatherReading> {
+    throw new Error("not implemented");
   }
 
   async getObservation(

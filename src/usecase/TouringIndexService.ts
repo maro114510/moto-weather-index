@@ -23,6 +23,13 @@ export interface WeatherReading {
   fetchedAt: string;
 }
 
+export interface HourlyWeatherReading {
+  /** Every hour of the day, so one fetch serves each hour a rider may ask for. */
+  hours: { hour: number; observation: Observation }[];
+  source: string;
+  fetchedAt: string;
+}
+
 export interface DailyWeatherReading {
   days: { date: string; observation: Observation }[];
   source: string;
@@ -34,6 +41,10 @@ export interface WeatherSource {
     place: Coordinates,
     moment: MomentTarget,
   ): Promise<WeatherReading>;
+  getHourlyObservations(
+    place: Coordinates,
+    date: string,
+  ): Promise<HourlyWeatherReading>;
   getDailyObservations(place: Coordinates): Promise<DailyWeatherReading>;
 }
 
