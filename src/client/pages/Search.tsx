@@ -4,6 +4,7 @@ import { jstHour, jstToday } from "../clock";
 import { IndexView } from "../components/IndexView";
 import { DateSelect, HourSelect } from "../components/Pickers";
 import { RemoteView } from "../components/Remote";
+import { usePlace } from "../place";
 import { useRemote } from "../useRemote";
 
 function Chosen({ place }: { place: PlaceCandidate }) {
@@ -78,6 +79,7 @@ export function SearchPage() {
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [chosen, setChosen] = useState<PlaceCandidate | null>(null);
+  const { choosePlace } = usePlace();
   const state = useRemote<Candidates | null>(
     async (signal) =>
       submitted === null
@@ -85,6 +87,15 @@ export function SearchPage() {
         : { places: await searchPlaces(submitted, signal), term: submitted },
     submitted ?? "",
   );
+
+  function pick(candidate: PlaceCandidate) {
+    setChosen(candidate);
+    choosePlace({
+      name: candidate.name,
+      latitude: candidate.latitude,
+      longitude: candidate.longitude,
+    });
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -118,7 +129,7 @@ export function SearchPage() {
       {submitted !== null && (
         <RemoteView state={state}>
           {(result) =>
-            result && <Results places={result.places} onPick={setChosen} />
+            result && <Results places={result.places} onPick={pick} />
           }
         </RemoteView>
       )}
