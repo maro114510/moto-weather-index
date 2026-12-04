@@ -7,7 +7,6 @@ import {
   type HourlyWeatherReading,
   type ReadingCache,
   TouringIndexService,
-  type WeatherReading,
   type WeatherSource,
 } from "./TouringIndexService";
 
@@ -30,12 +29,8 @@ function fakeSource(
   observation: Observation = completeObservation,
   fetchedAt = "2026-11-20T01:25:00.000Z",
 ) {
-  const calls = { moment: 0, hourly: 0, daily: 0 };
+  const calls = { hourly: 0, daily: 0 };
   const source: WeatherSource = {
-    async getObservation(): Promise<WeatherReading> {
-      calls.moment++;
-      return { observation, source: "Open-Meteo", fetchedAt };
-    },
     async getHourlyObservations(): Promise<HourlyWeatherReading> {
       calls.hourly++;
       return {
@@ -158,10 +153,6 @@ describe("TouringIndexService.indexAt", () => {
     const fetchTimes = ["2026-11-20T01:25:00.000Z", "2026-11-20T01:28:00.000Z"];
     const advancingClock: WeatherSource = {
       ...source,
-      async getObservation(place, moment) {
-        const reading = await source.getObservation(place, moment);
-        return { ...reading, fetchedAt: fetchTimes.shift() as string };
-      },
       async getHourlyObservations(place, date) {
         const reading = await source.getHourlyObservations(place, date);
         return { ...reading, fetchedAt: fetchTimes.shift() as string };
@@ -281,9 +272,6 @@ describe("TouringIndexService.indexAt", () => {
 
   test("does not hide an upstream failure behind the cache", async () => {
     const failing: WeatherSource = {
-      async getObservation() {
-        throw new Error("unused");
-      },
       async getHourlyObservations() {
         throw new HttpError(503, "Weather provider is unavailable", {
           code: ERROR_CODES.WEATHER_UPSTREAM_UNAVAILABLE,
@@ -311,7 +299,7 @@ describe("TouringIndexService.horizon", () => {
     expect(indices).toHaveLength(7);
     expect(indices[0].target).toEqual({ type: "day", date: "2026-11-20" });
     expect(indices.every((i) => i.place.name === "渋谷")).toBe(true);
-    expect(calls).toEqual({ moment: 0, hourly: 0, daily: 1 });
+    expect(calls).toEqual({ hourly: 0, daily: 1 });
   });
 
   test("makes no upstream call for a repeated horizon request on the same day", async () => {

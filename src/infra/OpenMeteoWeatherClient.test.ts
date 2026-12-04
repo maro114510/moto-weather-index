@@ -91,11 +91,7 @@ describe("OpenMeteoWeatherClient.getHourlyObservations", () => {
   test("selects the hour asked for, not the first hour of the day", async () => {
     const { client } = clientWith(recordedMoment);
 
-    const reading = await readHour(client, {
-      type: "moment",
-      date: "2026-11-20",
-      hour: 8,
-    });
+    const reading = await readHour(client, { date: "2026-11-20", hour: 8 });
 
     expect(reading.observation.temperature).toBe(10.6);
     expect(reading.observation.visibility).toBe(9.1);
