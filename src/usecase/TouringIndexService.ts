@@ -16,10 +16,11 @@ import { logger } from "../utils/logger";
 type MomentTarget = Extract<Target, { type: "moment" }>;
 type Coordinates = Pick<Place, "latitude" | "longitude">;
 
-export interface WeatherReading {
-  observation: Observation;
+export interface HourlyWeatherReading {
+  /** Every hour of the day, so one fetch serves each hour a rider may ask for. */
+  hours: { hour: number; observation: Observation }[];
   source: string;
-  /** The time at which the weather source returned the observation. */
+  /** The time at which the weather source returned the day's observations. */
   fetchedAt: string;
 }
 
@@ -30,10 +31,10 @@ export interface DailyWeatherReading {
 }
 
 export interface WeatherSource {
-  getObservation(
+  getHourlyObservations(
     place: Coordinates,
-    moment: MomentTarget,
-  ): Promise<WeatherReading>;
+    date: string,
+  ): Promise<HourlyWeatherReading>;
   getDailyObservations(place: Coordinates): Promise<DailyWeatherReading>;
 }
 
@@ -43,8 +44,10 @@ export interface ReadingCache {
   put(key: string, value: unknown): Promise<void>;
 }
 
-const ReadingSchema = z.object({
-  observation: ObservationSchema,
+const HourlyReadingSchema = z.object({
+  hours: z.array(
+    z.object({ hour: z.number().int(), observation: ObservationSchema }),
+  ),
   source: z.string().min(1),
   fetchedAt: z.iso.datetime({ offset: true }),
 });
@@ -118,16 +121,19 @@ export class TouringIndexService {
 
   async indexAt(place: Place, moment: MomentTarget): Promise<TouringIndex> {
     const reading = await this.remembered(
-      `index:${placeKey(place)}:${moment.date}T${moment.hour}`,
-      ReadingSchema,
-      () => this.source.getObservation(place, moment),
+      `hours:${placeKey(place)}:${moment.date}`,
+      HourlyReadingSchema,
+      () => this.source.getHourlyObservations(place, moment.date),
     );
-    if (!hasFactor(reading.observation)) throw noFactor();
+    const observation = reading.hours.find(
+      (h) => h.hour === moment.hour,
+    )?.observation;
+    if (!observation || !hasFactor(observation)) throw noFactor();
 
     return computeTouringIndex({
       place,
       target: moment,
-      observation: reading.observation,
+      observation,
       source: reading.source,
       fetchedAt: reading.fetchedAt,
     });
