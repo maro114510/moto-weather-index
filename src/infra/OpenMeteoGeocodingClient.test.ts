@@ -217,7 +217,32 @@ describe("OpenMeteoGeocodingClient.search", () => {
     expect(places[0].name).toBe("市0");
   });
 
-  test("fails with 503 when a retry is answered with 500", async () => {
+  test("still lists what a retry found when another retry is answered with 500", async () => {
+    const { client } = clientAnswering((url) => {
+      const name = url.searchParams.get("name");
+      if (name === "箱根町") return json(hakoneCho);
+      return name === "箱根" ? json(NOTHING_FOUND) : json({}, 500);
+    });
+
+    const places = await client.search("箱根");
+
+    expect(places.map((p) => p.name)).toEqual(["箱根町"]);
+  });
+
+  test("fails with 503 when no retry found a candidate and one was answered with 500", async () => {
+    const { client } = clientAnswering((url) =>
+      url.searchParams.get("name") === "箱根村"
+        ? json({}, 500)
+        : json(NOTHING_FOUND),
+    );
+
+    const error = await client.search("箱根").catch((e) => e);
+
+    expect(error.status).toBe(503);
+    expect(error.code).toBe(ERROR_CODES.WEATHER_UPSTREAM_UNAVAILABLE);
+  });
+
+  test("fails with 503 when every retry is answered with 500", async () => {
     const { client } = clientAnswering((url) =>
       url.searchParams.get("name") === "箱根"
         ? json(NOTHING_FOUND)
