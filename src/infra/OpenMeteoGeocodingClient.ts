@@ -4,6 +4,8 @@ import { fetchJson, invalidResponse, parseResponse } from "./openMeteoHttp";
 
 const GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search";
 const MAX_CANDIDATES = 10;
+/** Open-Meteo finds 東京都 and 箱根町 but not 東京 or 箱根, so a query with no result is retried with each of these appended. */
+const MUNICIPAL_SUFFIXES = ["市", "町", "村", "都", "府", "県"];
 
 /** A place the rider can choose, with the region that tells namesakes apart. */
 export type PlaceCandidate = Place & { region?: string };
@@ -38,12 +40,22 @@ export class OpenMeteoGeocodingClient {
   }
 
   async search(query: string): Promise<PlaceCandidate[]> {
+    const found = await this.lookup(query);
+    if (found.length > 0) return found;
+
+    const retried = await Promise.all(
+      MUNICIPAL_SUFFIXES.map((suffix) => this.lookup(query + suffix)),
+    );
+    return dedupe(retried.flat()).slice(0, MAX_CANDIDATES);
+  }
+
+  private async lookup(name: string): Promise<PlaceCandidate[]> {
     const body = await fetchJson(
       this.fetchImpl,
       this.requestTimeoutMs,
       GEOCODING_URL,
       {
-        name: query,
+        name,
         count: String(MAX_CANDIDATES),
         language: "ja",
         countryCode: "JP",
@@ -65,4 +77,15 @@ export class OpenMeteoGeocodingClient {
       return region === "" ? place.data : { ...place.data, region };
     });
   }
+}
+
+/** Two candidates are the same place when name and coordinates agree. */
+function dedupe(candidates: PlaceCandidate[]): PlaceCandidate[] {
+  const seen = new Set<string>();
+  return candidates.filter((c) => {
+    const key = `${c.name}\t${c.latitude}\t${c.longitude}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
