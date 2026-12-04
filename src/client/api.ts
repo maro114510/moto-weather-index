@@ -25,6 +25,25 @@ export class ApiError extends Error {
   }
 }
 
+const RETRY_LATER = "しばらくしてから再読み込みしてください";
+
+/** What the rider sees for a failed request, chosen by status alone; the server's message is never shown. */
+function failureMessage(status: number): string {
+  if (status === 0) {
+    return "通信に失敗しました。接続を確認してから再読み込みしてください";
+  }
+  if (status === 400) {
+    return "入力内容が正しくありません。場所や日付を選び直してください";
+  }
+  if (status === 404) {
+    return "この場所の天気情報を取得できませんでした。別の場所や日付でお試しください";
+  }
+  if (status >= 502 && status <= 504) {
+    return `天気情報の取得元につながりません。${RETRY_LATER}`;
+  }
+  return `予期しないエラーが発生しました。${RETRY_LATER}`;
+}
+
 export interface MomentQuery {
   date: string;
   hour: number;
@@ -48,21 +67,20 @@ async function request<S extends z.ZodType>(
     if (error instanceof DOMException && error.name === "AbortError") {
       throw error;
     }
-    throw new ApiError("通信に失敗しました", 0);
+    throw new ApiError(failureMessage(0), 0);
+  }
+
+  if (!response.ok) {
+    throw new ApiError(failureMessage(response.status), response.status);
   }
 
   const body: unknown = await response.json().catch(() => undefined);
-  if (!response.ok) {
-    const message =
-      typeof body === "object" && body !== null && "error" in body
-        ? String(body.error)
-        : "予期しないエラーが発生しました";
-    throw new ApiError(message, response.status);
-  }
-
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
-    throw new ApiError("サーバーの応答を読み取れませんでした", response.status);
+    throw new ApiError(
+      `サーバーの応答を読み取れませんでした。${RETRY_LATER}`,
+      response.status,
+    );
   }
   return parsed.data;
 }
