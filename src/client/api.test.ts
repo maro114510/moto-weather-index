@@ -31,16 +31,54 @@ describe("getIndex", () => {
     expect(url.searchParams.get("hour")).toBe("7");
   });
 
-  test("raises an ApiError carrying the server message and status on a failure", async () => {
-    fake.answer(() =>
-      json({ error: "Weather data is unavailable", requestId: "r1" }, 404),
+  test.each([
+    [400, "入力内容が正しくありません。場所や日付を選び直してください"],
+    [
+      404,
+      "この場所の天気情報を取得できませんでした。別の場所や日付でお試しください",
+    ],
+    [
+      502,
+      "天気情報の取得元につながりません。しばらくしてから再読み込みしてください",
+    ],
+    [
+      503,
+      "天気情報の取得元につながりません。しばらくしてから再読み込みしてください",
+    ],
+    [
+      504,
+      "天気情報の取得元につながりません。しばらくしてから再読み込みしてください",
+    ],
+    [
+      500,
+      "予期しないエラーが発生しました。しばらくしてから再読み込みしてください",
+    ],
+  ])(
+    "raises an ApiError with the Japanese message for status %i and never shows the server's",
+    async (status, message) => {
+      fake.answer(() =>
+        json({ error: "Server English message", requestId: "r1" }, status),
+      );
+
+      const error = await getIndex(shibuya).catch((e) => e);
+
+      expect(error).toBeInstanceOf(ApiError);
+      expect(error.status).toBe(status);
+      expect(error.message).toBe(message);
+    },
+  );
+
+  test("raises the unexpected-error message when a failure carries no JSON body", async () => {
+    fake.answer(
+      () => new Response("<html>Bad Gateway</html>", { status: 418 }),
     );
 
     const error = await getIndex(shibuya).catch((e) => e);
 
-    expect(error).toBeInstanceOf(ApiError);
-    expect(error.status).toBe(404);
-    expect(error.message).toBe("Weather data is unavailable");
+    expect(error.status).toBe(418);
+    expect(error.message).toBe(
+      "予期しないエラーが発生しました。しばらくしてから再読み込みしてください",
+    );
   });
 
   test("raises an ApiError when the body is not an index", async () => {
@@ -49,6 +87,9 @@ describe("getIndex", () => {
     const error = await getIndex(shibuya).catch((e) => e);
 
     expect(error).toBeInstanceOf(ApiError);
+    expect(error.message).toBe(
+      "サーバーの応答を読み取れませんでした。しばらくしてから再読み込みしてください",
+    );
   });
 
   test("raises an ApiError when the network is down", async () => {
@@ -60,6 +101,9 @@ describe("getIndex", () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(0);
+    expect(error.message).toBe(
+      "通信に失敗しました。接続を確認してから再読み込みしてください",
+    );
   });
 });
 
@@ -106,5 +150,8 @@ describe("searchPlaces", () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(400);
+    expect(error.message).toBe(
+      "入力内容が正しくありません。場所や日付を選び直してください",
+    );
   });
 });

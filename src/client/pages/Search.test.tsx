@@ -105,7 +105,7 @@ describe("the search screen", () => {
     await search("渋谷");
 
     expect((await screen.findByRole("alert")).textContent).toContain(
-      "External service unavailable",
+      "天気情報の取得元につながりません",
     );
   });
 
