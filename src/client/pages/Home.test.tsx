@@ -135,6 +135,21 @@ describe("the current-location consent on the home screen", () => {
     );
   });
 
+  test("keeps focus on the grant button when the location could not be used", async () => {
+    stubGeolocation({ code: 1 });
+    renderApp("/");
+    await screen.findByLabelText("ツーリング指数");
+
+    await user.click(
+      screen.getByRole("button", { name: "同意して現在地を利用" }),
+    );
+
+    await screen.findByRole("alert");
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "同意して現在地を利用" }),
+    );
+  });
+
   test("moves focus to the page heading when declining removes the focused button", async () => {
     renderApp("/");
     await screen.findByLabelText("ツーリング指数");

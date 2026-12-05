@@ -7,6 +7,7 @@ import { ConsentCard } from "../components/ConsentCard";
 import { IndexView } from "../components/IndexView";
 import { RemoteView } from "../components/Remote";
 import { usePlace } from "../place";
+import { useFocusWhenLost } from "../useFocusWhenLost";
 import { useRemote } from "../useRemote";
 
 const linkClass =
@@ -15,6 +16,8 @@ const linkClass =
 export function HomePage() {
   const { place, consent } = usePlace();
   const heading = useRef<HTMLHeadingElement>(null);
+  // Granting or declining removes the consent card, and the button inside it.
+  useFocusWhenLost(heading, consent);
   const state = useRemote(
     (signal) => getIndex(place, undefined, signal),
     `${place.latitude},${place.longitude}`,
@@ -35,7 +38,7 @@ export function HomePage() {
         </p>
       </section>
 
-      {consent === "unset" && <ConsentCard focusAfterChoice={heading} />}
+      {consent === "unset" && <ConsentCard />}
 
       <RemoteView state={state}>
         {(index) => <IndexView index={index} />}

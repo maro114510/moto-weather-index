@@ -1,6 +1,7 @@
 import { MapPin } from "lucide-react";
-import { type RefObject, useRef } from "react";
+import { useRef } from "react";
 import { usePlace } from "../place";
+import { useFocusWhenLost } from "../useFocusWhenLost";
 
 const button = "rounded-lg px-4 py-2 font-medium text-sm disabled:opacity-60";
 const primary = `${button} bg-slate-900 text-white hover:bg-slate-700`;
@@ -9,23 +10,13 @@ const secondary = `${button} border border-slate-300 bg-white text-slate-800 hov
 /**
  * The only place the rider grants, uses, or withdraws the current location.
  * Declining and withdrawing remove the button that has focus, so focus moves to
- * `focusAfterChoice`, or to the card's heading when the card stays on the page.
- * Granting does the same only when `focusAfterChoice` is given, because only
- * then does the card leave the page with it.
+ * the card's heading.
  */
-export function ConsentCard({
-  focusAfterChoice,
-}: {
-  focusAfterChoice?: RefObject<HTMLElement | null>;
-}) {
+export function ConsentCard() {
   const place = usePlace();
   const { consent, isLocating } = place;
   const heading = useRef<HTMLHeadingElement>(null);
-  const choose = (change: () => void) => () => {
-    (focusAfterChoice ?? heading).current?.focus();
-    change();
-  };
-  const enable = () => void place.enableCurrentLocation();
+  useFocusWhenLost(heading, consent);
 
   return (
     <section
@@ -72,7 +63,7 @@ export function ConsentCard({
             <button
               type="button"
               className={secondary}
-              onClick={choose(place.withdrawConsent)}
+              onClick={place.withdrawConsent}
             >
               同意を撤回
             </button>
@@ -83,7 +74,7 @@ export function ConsentCard({
               type="button"
               className={primary}
               disabled={isLocating}
-              onClick={focusAfterChoice ? choose(enable) : enable}
+              onClick={() => void place.enableCurrentLocation()}
             >
               {isLocating ? "現在地を取得中…" : "同意して現在地を利用"}
             </button>
@@ -91,7 +82,7 @@ export function ConsentCard({
               <button
                 type="button"
                 className={secondary}
-                onClick={choose(place.declineCurrentLocation)}
+                onClick={place.declineCurrentLocation}
               >
                 同意しない
               </button>
