@@ -37,11 +37,17 @@ function Chosen({ place }: { place: PlaceCandidate }) {
 
 type Candidates = { places: PlaceCandidate[]; term: string };
 
+function sameCandidate(a: PlaceCandidate, b: PlaceCandidate | null) {
+  return a.latitude === b?.latitude && a.longitude === b?.longitude;
+}
+
 function Results({
   places,
+  chosen,
   onPick,
 }: {
   places: PlaceCandidate[];
+  chosen: PlaceCandidate | null;
   onPick: (place: PlaceCandidate) => void;
 }) {
   if (places.length === 0) {
@@ -54,18 +60,19 @@ function Results({
   return (
     <ul
       aria-label="検索結果"
-      className="divide-y divide-slate-100 rounded-xl bg-white shadow-sm"
+      className="divide-y divide-slate-100 overflow-hidden rounded-xl bg-white shadow-sm"
     >
       {places.map((place) => (
         <li key={`${place.latitude},${place.longitude}`}>
           <button
             type="button"
+            aria-pressed={sameCandidate(place, chosen)}
             onClick={() => onPick(place)}
-            className="w-full px-4 py-3 text-left hover:bg-slate-50"
+            className="group w-full px-4 py-3 text-left hover:bg-slate-50 aria-pressed:bg-slate-900 aria-pressed:text-white aria-pressed:hover:bg-slate-900"
           >
             <span className="font-medium">{place.name}</span>
             {place.region && (
-              <span className="ml-2 text-slate-500 text-sm">
+              <span className="ml-2 text-slate-500 text-sm group-aria-pressed:text-slate-300">
                 {place.region}
               </span>
             )}
@@ -131,7 +138,9 @@ export function SearchPage() {
       {submitted !== null && (
         <RemoteView state={state}>
           {(result) =>
-            result && <Results places={result.places} onPick={pick} />
+            result && (
+              <Results places={result.places} chosen={chosen} onPick={pick} />
+            )
           }
         </RemoteView>
       )}
