@@ -10,6 +10,8 @@ const secondary = `${button} border border-slate-300 bg-white text-slate-800 hov
  * The only place the rider grants, uses, or withdraws the current location.
  * Declining and withdrawing remove the button that has focus, so focus moves to
  * `focusAfterChoice`, or to the card's heading when the card stays on the page.
+ * Granting does the same only when `focusAfterChoice` is given, because only
+ * then does the card leave the page with it.
  */
 export function ConsentCard({
   focusAfterChoice,
@@ -23,6 +25,7 @@ export function ConsentCard({
     (focusAfterChoice ?? heading).current?.focus();
     change();
   };
+  const enable = () => void place.enableCurrentLocation();
 
   return (
     <section
@@ -80,7 +83,7 @@ export function ConsentCard({
               type="button"
               className={primary}
               disabled={isLocating}
-              onClick={() => void place.enableCurrentLocation()}
+              onClick={focusAfterChoice ? choose(enable) : enable}
             >
               {isLocating ? "現在地を取得中…" : "同意して現在地を利用"}
             </button>
