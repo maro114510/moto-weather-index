@@ -1,6 +1,7 @@
 import { describe, expect, mock, test } from "bun:test";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import type { Remote } from "../useRemote";
 import { RemoteView } from "./Remote";
 
@@ -36,5 +37,27 @@ describe("RemoteView", () => {
     await userEvent.click(screen.getByRole("button", { name: "再読み込み" }));
 
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  test("keeps focus off the page body once retry replaces the error with loading", async () => {
+    function Retrying() {
+      const [state, setState] = useState<Remote<string>>({
+        status: "error",
+        error: new Error("通信に失敗しました"),
+      });
+      return (
+        <RemoteView
+          state={{ ...state, reload: () => setState({ status: "loading" }) }}
+        >
+          {(data) => <p>{data}</p>}
+        </RemoteView>
+      );
+    }
+    render(<Retrying />);
+
+    await userEvent.click(screen.getByRole("button", { name: "再読み込み" }));
+
+    expect(screen.getByRole("status")).toBeTruthy();
+    expect(document.activeElement).not.toBe(document.body);
   });
 });
