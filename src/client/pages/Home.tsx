@@ -1,4 +1,5 @@
 import { CalendarDays, MapPin, TrendingUp } from "lucide-react";
+import { useRef } from "react";
 import { Link } from "react-router";
 import { getIndex } from "../api";
 import { jstToday } from "../clock";
@@ -6,6 +7,7 @@ import { ConsentCard } from "../components/ConsentCard";
 import { IndexView } from "../components/IndexView";
 import { RemoteView } from "../components/Remote";
 import { usePlace } from "../place";
+import { useFocusWhenLost } from "../useFocusWhenLost";
 import { useRemote } from "../useRemote";
 
 const linkClass =
@@ -13,6 +15,9 @@ const linkClass =
 
 export function HomePage() {
   const { place, consent } = usePlace();
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Granting or declining removes the consent card, and the button inside it.
+  useFocusWhenLost(heading, consent);
   const state = useRemote(
     (signal) => getIndex(place, undefined, signal),
     `${place.latitude},${place.longitude}`,
@@ -21,7 +26,11 @@ export function HomePage() {
   return (
     <div className="space-y-10">
       <section className="space-y-2 text-center">
-        <h1 className="font-bold text-3xl text-slate-900 md:text-4xl">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="font-bold text-3xl text-slate-900 outline-none md:text-4xl"
+        >
           ツーリング日和指数
         </h1>
         <p className="text-slate-600">
