@@ -4,6 +4,7 @@ import type { TouringIndex } from "../../domain/TouringIndex";
 import { getHorizon } from "../api";
 import { jstToday } from "../clock";
 import { IndexView } from "../components/IndexView";
+import { PageTitle } from "../components/PageTitle";
 import { RemoteView } from "../components/Remote";
 import { confidenceLabel, formatDay, ratingClasses } from "../format";
 import { usePlace } from "../place";
@@ -81,6 +82,7 @@ export function CalendarPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">
+        <PageTitle name="週間カレンダー" />
         <h1 className="font-bold text-3xl text-slate-900">週間カレンダー</h1>
         <p className="text-slate-600 text-sm">
           {place.name}の今日から1週間の予報です。

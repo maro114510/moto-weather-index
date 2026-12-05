@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { getIndex } from "../api";
 import { addDays, jstHour, jstToday } from "../clock";
 import { IndexView } from "../components/IndexView";
+import { PageTitle } from "../components/PageTitle";
 import { FORECAST_DAYS, HourSelect } from "../components/Pickers";
 import { RemoteView } from "../components/Remote";
 import { usePlace } from "../place";
@@ -39,6 +40,7 @@ export function DetailsPage() {
 
   return (
     <div className="space-y-6">
+      <PageTitle name="指数の内訳" />
       <h1 className="font-bold text-3xl text-slate-900">指数の内訳</h1>
       {inRange ? (
         <Breakdown key={date} date={date} />
