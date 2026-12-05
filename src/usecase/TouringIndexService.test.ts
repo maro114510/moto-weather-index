@@ -4,9 +4,9 @@ import { HttpError } from "../domain/HttpError";
 import type { Observation } from "../domain/TouringIndex";
 import {
   type DailyWeatherReading,
+  type HourlyWeatherReading,
   type ReadingCache,
   TouringIndexService,
-  type WeatherReading,
   type WeatherSource,
 } from "./TouringIndexService";
 
@@ -29,11 +29,15 @@ function fakeSource(
   observation: Observation = completeObservation,
   fetchedAt = "2026-11-20T01:25:00.000Z",
 ) {
-  const calls = { moment: 0, daily: 0 };
+  const calls = { hourly: 0, daily: 0 };
   const source: WeatherSource = {
-    async getObservation(): Promise<WeatherReading> {
-      calls.moment++;
-      return { observation, source: "Open-Meteo", fetchedAt };
+    async getHourlyObservations(): Promise<HourlyWeatherReading> {
+      calls.hourly++;
+      return {
+        hours: Array.from({ length: 24 }, (_, hour) => ({ hour, observation })),
+        source: "Open-Meteo",
+        fetchedAt,
+      };
     },
     async getDailyObservations(): Promise<DailyWeatherReading> {
       calls.daily++;
@@ -93,7 +97,7 @@ describe("TouringIndexService.indexAt", () => {
     await service.indexAt(shibuya, tenOClock);
     const second = await service.indexAt(shibuya, tenOClock);
 
-    expect(calls.moment).toBe(1);
+    expect(calls.hourly).toBe(1);
     expect(second.freshness).toBe("2026-11-20T01:25:00.000Z");
   });
 
@@ -107,7 +111,7 @@ describe("TouringIndexService.indexAt", () => {
       tenOClock,
     );
 
-    expect(calls.moment).toBe(1);
+    expect(calls.hourly).toBe(1);
   });
 
   test("names the requested place on a reused observation, not the first requester's", async () => {
@@ -123,16 +127,100 @@ describe("TouringIndexService.indexAt", () => {
     expect(second.place.name).toBe("近所");
   });
 
-  test("asks again for another hour, another day, or a place that rounds elsewhere", async () => {
+  test("makes one upstream call for two hours of the same place and day, and a second for another day", async () => {
+    const { source, calls } = fakeSource();
+    const service = serviceWith(source, memoryCache().cache);
+
+    await service.indexAt(shibuya, { ...tenOClock, hour: 11 });
+    await service.indexAt(shibuya, { ...tenOClock, hour: 12 });
+    expect(calls.hourly).toBe(1);
+
+    await service.indexAt(shibuya, {
+      ...tenOClock,
+      date: "2026-11-21",
+      hour: 11,
+    });
+
+    expect(calls.hourly).toBe(2);
+  });
+
+  test("asks again for another day or for a place that rounds elsewhere", async () => {
     const { source, calls } = fakeSource();
     const service = serviceWith(source, memoryCache().cache);
 
     await service.indexAt(shibuya, tenOClock);
-    await service.indexAt(shibuya, { ...tenOClock, hour: 11 });
     await service.indexAt(shibuya, { ...tenOClock, date: "2026-11-21" });
     await service.indexAt({ ...shibuya, latitude: 35.7 }, tenOClock);
 
-    expect(calls.moment).toBe(4);
+    expect(calls.hourly).toBe(3);
+  });
+
+  test("gives two hours of the same day the freshness of the one shared fetch", async () => {
+    const { source } = fakeSource();
+    const fetchTimes = ["2026-11-20T01:25:00.000Z", "2026-11-20T01:28:00.000Z"];
+    const advancingClock: WeatherSource = {
+      ...source,
+      async getHourlyObservations(place, date) {
+        const reading = await source.getHourlyObservations(place, date);
+        return { ...reading, fetchedAt: fetchTimes.shift() as string };
+      },
+    };
+    const service = serviceWith(advancingClock, memoryCache().cache);
+
+    const eleven = await service.indexAt(shibuya, { ...tenOClock, hour: 11 });
+    const twelve = await service.indexAt(shibuya, { ...tenOClock, hour: 12 });
+
+    expect(eleven.freshness).toBe("2026-11-20T01:25:00.000Z");
+    expect(twelve.freshness).toBe("2026-11-20T01:25:00.000Z");
+  });
+
+  test("scores the hour asked for from the day's readings, not another hour", async () => {
+    const { source } = fakeSource();
+    const windyAtNoon: WeatherSource = {
+      ...source,
+      async getHourlyObservations() {
+        return {
+          hours: Array.from({ length: 24 }, (_, hour) => ({
+            hour,
+            observation: {
+              ...completeObservation,
+              windSpeed: hour === 12 ? 20 : 3,
+            },
+          })),
+          source: "Open-Meteo",
+          fetchedAt: "2026-11-20T01:25:00.000Z",
+        };
+      },
+    };
+    const service = serviceWith(windyAtNoon, memoryCache().cache);
+
+    const eleven = await service.indexAt(shibuya, { ...tenOClock, hour: 11 });
+    const twelve = await service.indexAt(shibuya, { ...tenOClock, hour: 12 });
+
+    expect(eleven.score).toBe(100);
+    expect(twelve.score).toBeLessThan(100);
+  });
+
+  test("fails with a not-found code when the day's reading lacks the hour asked for", async () => {
+    const { source } = fakeSource();
+    const withoutNoon: WeatherSource = {
+      ...source,
+      async getHourlyObservations() {
+        return {
+          hours: [{ hour: 10, observation: completeObservation }],
+          source: "Open-Meteo",
+          fetchedAt: "2026-11-20T01:25:00.000Z",
+        };
+      },
+    };
+    const service = serviceWith(withoutNoon, memoryCache().cache);
+
+    const error = await service
+      .indexAt(shibuya, { ...tenOClock, hour: 12 })
+      .catch((e) => e);
+
+    expect(error).toBeInstanceOf(HttpError);
+    expect(error.code).toBe(ERROR_CODES.WEATHER_DATA_NOT_FOUND);
   });
 
   test("returns an index with lower confidence and the missing factors named when air quality is absent", async () => {
@@ -167,7 +255,7 @@ describe("TouringIndexService.indexAt", () => {
 
     const index = await service.indexAt(shibuya, tenOClock);
 
-    expect(calls.moment).toBe(2);
+    expect(calls.hourly).toBe(2);
     expect(index.score).toBe(100);
   });
 
@@ -186,12 +274,12 @@ describe("TouringIndexService.indexAt", () => {
     const index = await service.indexAt(shibuya, tenOClock);
 
     expect(index.score).toBe(100);
-    expect(calls.moment).toBe(1);
+    expect(calls.hourly).toBe(1);
   });
 
   test("does not hide an upstream failure behind the cache", async () => {
     const failing: WeatherSource = {
-      async getObservation() {
+      async getHourlyObservations() {
         throw new HttpError(503, "Weather provider is unavailable", {
           code: ERROR_CODES.WEATHER_UPSTREAM_UNAVAILABLE,
         });
@@ -218,7 +306,7 @@ describe("TouringIndexService.horizon", () => {
     expect(indices).toHaveLength(7);
     expect(indices[0].target).toEqual({ type: "day", date: "2026-11-20" });
     expect(indices.every((i) => i.place.name === "渋谷")).toBe(true);
-    expect(calls).toEqual({ moment: 0, daily: 1 });
+    expect(calls).toEqual({ hourly: 0, daily: 1 });
   });
 
   test("makes no upstream call for a repeated horizon request on the same day", async () => {
