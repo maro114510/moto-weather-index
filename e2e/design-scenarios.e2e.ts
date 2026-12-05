@@ -256,3 +256,33 @@ test("following a navigation link moves focus to the heading, a first load does 
   await expect(heading).toHaveText("現在地の設定");
   await expect(heading).toBeFocused();
 });
+
+test("choosing a candidate on a phone shows the chosen place's index", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const candidates = Array.from({ length: 10 }, (_, i) => ({
+    name: `候補${i + 1}`,
+    latitude: 35 + i / 10,
+    longitude: 139,
+    region: "東京都",
+  }));
+  await page.route("**/api/**", (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname === "/api/places")
+      return route.fulfill({ json: { places: candidates } });
+    if (pathname === "/api/index") return route.fulfill({ json: index() });
+    return route.fulfill({ status: 404, json: { error: "not stubbed" } });
+  });
+
+  await page.goto("/search");
+  await page.getByRole("searchbox", { name: "地名" }).fill("候補");
+  await page.getByRole("button", { name: "検索" }).click();
+  await page.getByRole("button", { name: /^候補1東京都$/ }).click();
+
+  await expect(page.getByLabel("日付")).toBeInViewport();
+  await expect(
+    page.getByRole("heading", { name: "候補1の指数" }),
+  ).toBeFocused();
+  await expect(page.getByRole("button", { pressed: true })).toHaveText(/候補1/);
+});

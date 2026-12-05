@@ -4,6 +4,7 @@ import {
   describe,
   expect,
   setSystemTime,
+  spyOn,
   test,
 } from "bun:test";
 import { screen, within } from "@testing-library/react";
@@ -160,6 +161,82 @@ describe("the search screen", () => {
     const url = fake.requests.at(-1);
     expect(url?.searchParams.get("date")).toBe("2026-11-23");
     expect(url?.searchParams.get("hour")).toBe("6");
+  });
+});
+
+describe("the candidate a rider chooses in the search", () => {
+  function pressedCandidates() {
+    return screen
+      .getAllByRole("button", { name: /渋谷/ })
+      .filter((button) => button.getAttribute("aria-pressed") === "true")
+      .map((button) => button.textContent);
+  }
+
+  test("is marked as pressed while the other candidates are not", async () => {
+    renderApp("/search");
+    await search("渋谷");
+    const kyoto = await screen.findByRole("button", { name: /京都府 京都市/ });
+    const tokyo = screen.getByRole("button", { name: /東京都 渋谷区/ });
+    expect(kyoto.getAttribute("aria-pressed")).toBe("false");
+    expect(tokyo.getAttribute("aria-pressed")).toBe("false");
+
+    await user.click(kyoto);
+
+    expect(kyoto.getAttribute("aria-pressed")).toBe("true");
+    expect(tokyo.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  test("hands the mark to the candidate chosen next", async () => {
+    renderApp("/search");
+    await search("渋谷");
+    await user.click(
+      await screen.findByRole("button", { name: /京都府 京都市/ }),
+    );
+
+    await user.click(screen.getByRole("button", { name: /東京都 渋谷区/ }));
+
+    expect(pressedCandidates()).toEqual(["渋谷東京都 渋谷区"]);
+  });
+});
+
+describe("the section of the place a rider chooses in the search", () => {
+  const sectionName = "渋谷の指数";
+
+  test("has the focus once a candidate is tapped", async () => {
+    renderApp("/search");
+    await search("渋谷");
+
+    await user.click(
+      await screen.findByRole("button", { name: /京都府 京都市/ }),
+    );
+
+    expect(document.activeElement?.textContent).toBe(sectionName);
+    expect(document.activeElement?.tagName).toBe("H2");
+  });
+
+  test("is scrolled into view once a candidate is tapped", async () => {
+    const scroll = spyOn(Element.prototype, "scrollIntoView");
+    renderApp("/search");
+    await search("渋谷");
+
+    await user.click(
+      await screen.findByRole("button", { name: /京都府 京都市/ }),
+    );
+
+    const section = screen.getByRole("region", { name: sectionName });
+    expect(scroll.mock.contexts).toEqual([section]);
+    scroll.mockRestore();
+  });
+
+  test("takes the focus back when the same candidate is tapped again", async () => {
+    renderApp("/search");
+    await search("渋谷");
+    const kyoto = await screen.findByRole("button", { name: /京都府 京都市/ });
+    await user.click(kyoto);
+
+    await user.click(kyoto);
+
+    expect(document.activeElement?.tagName).toBe("H2");
   });
 });
 
