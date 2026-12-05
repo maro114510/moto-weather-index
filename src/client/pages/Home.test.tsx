@@ -34,6 +34,14 @@ describe("the home screen", () => {
     expect(url.searchParams.has("date")).toBe(false);
   });
 
+  test("describes the index by weather conditions only, without road safety", () => {
+    renderApp("/");
+
+    const description = screen.getByText(/ツーリングの快適さを0から100/);
+    expect(description.textContent).toContain("天気");
+    expect(description.textContent).not.toContain("道路");
+  });
+
   test("shows loading before the index arrives", () => {
     renderApp("/");
 
