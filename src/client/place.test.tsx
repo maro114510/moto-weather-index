@@ -6,7 +6,7 @@ import {
   setSystemTime,
   test,
 } from "bun:test";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { DEFAULT_PLACE, PlaceProvider, usePlace } from "./place";
 
@@ -124,16 +124,19 @@ describe("enabling the current location", () => {
     expect(geolocationCalls).toBe(1);
   });
 
-  test("drops the stored position after 24 hours and falls back to Tokyo", async () => {
+  test("drops the stored position after 24 hours and falls back to Tokyo when the next acquisition fails", async () => {
     const first = mount();
     await act(() => first.result.current.enableCurrentLocation());
     first.unmount();
 
     setSystemTime(new Date(NOW.getTime() + 25 * 60 * 60 * 1000));
+    outcome = { code: 2 };
     const second = mount();
+    await waitFor(() => expect(second.result.current.isLocating).toBe(false));
 
     expect(second.result.current.place).toEqual(DEFAULT_PLACE);
     expect(second.result.current.consent).toBe("granted");
+    expect(window.localStorage.getItem("mwi.location")).toBeNull();
   });
 
   test("reports a denied permission, keeps the place, and records no consent", async () => {
@@ -213,5 +216,119 @@ describe("withdrawing consent", () => {
     expect(first.result.current.place).toEqual(DEFAULT_PLACE);
     first.unmount();
     expect(window.localStorage.length).toBe(0);
+  });
+});
+
+describe("opening the application after the stored position expired", () => {
+  const dayAndAHalfLater = () =>
+    setSystemTime(new Date(NOW.getTime() + 36 * 60 * 60 * 1000));
+
+  async function grantThenCloseThenReopenAfterExpiry() {
+    const first = mount();
+    await act(() => first.result.current.enableCurrentLocation());
+    first.unmount();
+    geolocationCalls = 0;
+    dayAndAHalfLater();
+    return mount();
+  }
+
+  test("acquires the position again once and uses it as the place when the latest choice was the current location", async () => {
+    outcome = { position: { latitude: 34.6937, longitude: 135.5023 } };
+    const second = await grantThenCloseThenReopenAfterExpiry();
+
+    await waitFor(() =>
+      expect(second.result.current.place).toEqual({
+        name: "現在地",
+        latitude: 34.69,
+        longitude: 135.5,
+      }),
+    );
+    expect(geolocationCalls).toBe(1);
+    expect(second.result.current.locationError).toBeNull();
+  });
+
+  test("keeps the reason when the acquisition fails", async () => {
+    const first = mount();
+    await act(() => first.result.current.enableCurrentLocation());
+    first.unmount();
+    outcome = { code: 1 };
+    dayAndAHalfLater();
+
+    const second = mount();
+
+    await waitFor(() =>
+      expect(second.result.current.locationError).toBe(
+        "位置情報の利用が許可されませんでした。ブラウザの設定を確認してください。",
+      ),
+    );
+    expect(second.result.current.consent).toBe("granted");
+  });
+
+  test("acquires nothing while the stored position is still valid", async () => {
+    const first = mount();
+    await act(() => first.result.current.enableCurrentLocation());
+    first.unmount();
+    geolocationCalls = 0;
+    setSystemTime(new Date(NOW.getTime() + 23 * 60 * 60 * 1000));
+
+    const second = mount();
+
+    expect(second.result.current.isLocating).toBe(false);
+    expect(geolocationCalls).toBe(0);
+  });
+
+  test("acquires nothing when the latest choice was a searched place", async () => {
+    const first = mount();
+    await act(() => first.result.current.enableCurrentLocation());
+    act(() => first.result.current.choosePlace(sapporo));
+    first.unmount();
+    geolocationCalls = 0;
+    dayAndAHalfLater();
+
+    const second = mount();
+
+    expect(second.result.current.isLocating).toBe(false);
+    expect(geolocationCalls).toBe(0);
+    expect(second.result.current.place).toEqual(sapporo);
+  });
+
+  test("acquires nothing after the rider deleted the stored position", async () => {
+    const first = mount();
+    await act(() => first.result.current.enableCurrentLocation());
+    act(() => first.result.current.deleteStoredLocation());
+    first.unmount();
+    geolocationCalls = 0;
+    dayAndAHalfLater();
+
+    const second = mount();
+
+    expect(second.result.current.isLocating).toBe(false);
+    expect(geolocationCalls).toBe(0);
+  });
+
+  test("acquires nothing after the rider withdrew consent", async () => {
+    const first = mount();
+    await act(() => first.result.current.enableCurrentLocation());
+    act(() => first.result.current.withdrawConsent());
+    first.unmount();
+    geolocationCalls = 0;
+    dayAndAHalfLater();
+
+    const second = mount();
+
+    expect(second.result.current.isLocating).toBe(false);
+    expect(geolocationCalls).toBe(0);
+  });
+
+  test("acquires nothing when consent was declined", async () => {
+    const first = mount();
+    act(() => first.result.current.declineCurrentLocation());
+    first.unmount();
+    dayAndAHalfLater();
+
+    const second = mount();
+
+    expect(second.result.current.isLocating).toBe(false);
+    expect(geolocationCalls).toBe(0);
   });
 });
