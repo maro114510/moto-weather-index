@@ -1,4 +1,5 @@
 import { CalendarDays, MapPin, TrendingUp } from "lucide-react";
+import { useRef } from "react";
 import { Link } from "react-router";
 import { getIndex } from "../api";
 import { jstToday } from "../clock";
@@ -13,6 +14,7 @@ const linkClass =
 
 export function HomePage() {
   const { place, consent } = usePlace();
+  const heading = useRef<HTMLHeadingElement>(null);
   const state = useRemote(
     (signal) => getIndex(place, undefined, signal),
     `${place.latitude},${place.longitude}`,
@@ -21,7 +23,11 @@ export function HomePage() {
   return (
     <div className="space-y-10">
       <section className="space-y-2 text-center">
-        <h1 className="font-bold text-3xl text-slate-900 md:text-4xl">
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          className="font-bold text-3xl text-slate-900 outline-none md:text-4xl"
+        >
           ツーリング日和指数
         </h1>
         <p className="text-slate-600">
@@ -29,7 +35,7 @@ export function HomePage() {
         </p>
       </section>
 
-      {consent === "unset" && <ConsentCard />}
+      {consent === "unset" && <ConsentCard focusAfterChoice={heading} />}
 
       <RemoteView state={state}>
         {(index) => <IndexView index={index} />}

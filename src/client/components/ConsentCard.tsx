@@ -1,14 +1,28 @@
 import { MapPin } from "lucide-react";
+import { type RefObject, useRef } from "react";
 import { usePlace } from "../place";
 
 const button = "rounded-lg px-4 py-2 font-medium text-sm disabled:opacity-60";
 const primary = `${button} bg-slate-900 text-white hover:bg-slate-700`;
 const secondary = `${button} border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`;
 
-/** The only place the rider grants, uses, or withdraws the current location. */
-export function ConsentCard() {
+/**
+ * The only place the rider grants, uses, or withdraws the current location.
+ * Declining and withdrawing remove the button that has focus, so focus moves to
+ * `focusAfterChoice`, or to the card's heading when the card stays on the page.
+ */
+export function ConsentCard({
+  focusAfterChoice,
+}: {
+  focusAfterChoice?: RefObject<HTMLElement | null>;
+}) {
   const place = usePlace();
   const { consent, isLocating } = place;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const choose = (change: () => void) => () => {
+    (focusAfterChoice ?? heading).current?.focus();
+    change();
+  };
 
   return (
     <section
@@ -16,8 +30,10 @@ export function ConsentCard() {
       className="space-y-3 rounded-2xl border border-sky-200 bg-sky-50/70 p-5"
     >
       <h2
+        ref={heading}
+        tabIndex={-1}
         id="consent-title"
-        className="flex items-center gap-2 font-semibold text-slate-900"
+        className="flex items-center gap-2 font-semibold text-slate-900 outline-none"
       >
         <MapPin aria-hidden className="size-5 text-sky-700" />
         現在地の利用
@@ -53,7 +69,7 @@ export function ConsentCard() {
             <button
               type="button"
               className={secondary}
-              onClick={place.withdrawConsent}
+              onClick={choose(place.withdrawConsent)}
             >
               同意を撤回
             </button>
@@ -72,7 +88,7 @@ export function ConsentCard() {
               <button
                 type="button"
                 className={secondary}
-                onClick={place.declineCurrentLocation}
+                onClick={choose(place.declineCurrentLocation)}
               >
                 同意しない
               </button>
