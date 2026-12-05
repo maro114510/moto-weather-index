@@ -12,11 +12,6 @@ export const loggingMiddleware = factory.createMiddleware(async (c, next) => {
   const requestContext = createRequestContext(requestId, {
     method: c.req.method,
     path: c.req.path,
-    userAgent: c.req.header("user-agent"),
-    ip:
-      c.req.header("cf-connecting-ip") ||
-      c.req.header("x-forwarded-for") ||
-      "unknown",
   });
 
   c.set("requestContext", requestContext);
