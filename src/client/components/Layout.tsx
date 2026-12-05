@@ -27,18 +27,46 @@ function useFocusHeadingOnNavigation(main: RefObject<HTMLElement | null>) {
   }, [pathname, main]);
 }
 
+/**
+ * Keeps the sticky header from covering the element that receives focus.
+ * The header grows with the text size, so its height is measured instead of
+ * fixed in CSS.
+ */
+function useScrollPaddingBelow(header: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = header.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const update = () => {
+      root.style.scrollPaddingTop = `${el.getBoundingClientRect().height}px`;
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      root.style.scrollPaddingTop = "";
+    };
+  }, [header]);
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const main = useRef<HTMLElement>(null);
   useFocusHeadingOnNavigation(main);
+  const header = useRef<HTMLElement>(null);
+  useScrollPaddingBelow(header);
 
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-br from-blue-50 to-green-50 text-slate-800">
-      <header className="sticky top-0 z-10 border-slate-200 border-b bg-white/80 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
+      <header
+        ref={header}
+        className="sticky top-0 z-10 border-slate-200 border-b bg-white/80 backdrop-blur"
+      >
+        <div className="mx-auto flex min-h-16 max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2">
           <Link to="/" className="font-bold text-lg text-slate-900">
             ツーリング日和指数
           </Link>
-          <nav aria-label="メイン" className="flex gap-1">
+          <nav aria-label="メイン" className="flex flex-wrap gap-1">
             {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
