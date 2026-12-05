@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { getIndex, type PlaceCandidate, searchPlaces } from "../api";
 import { jstHour, jstToday } from "../clock";
 import { IndexView } from "../components/IndexView";
@@ -8,7 +8,19 @@ import { RemoteView } from "../components/Remote";
 import { usePlace } from "../place";
 import { useRemote } from "../useRemote";
 
-function Chosen({ place }: { place: PlaceCandidate }) {
+/**
+ * `pick` counts the rider's taps, so tapping the chosen candidate again brings
+ * the section back into view.
+ */
+function Chosen({ place, pick }: { place: PlaceCandidate; pick: number }) {
+  const section = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every tap runs it
+  useEffect(() => {
+    section.current?.scrollIntoView();
+    heading.current?.focus({ preventScroll: true });
+  }, [pick]);
+
   const today = jstToday();
   const [date, setDate] = useState(today);
   const [hour, setHour] = useState(() => jstHour());
@@ -18,7 +30,14 @@ function Chosen({ place }: { place: PlaceCandidate }) {
   );
 
   return (
-    <div className="space-y-4">
+    <section
+      ref={section}
+      aria-labelledby="search-chosen"
+      className="scroll-mt-20 space-y-4"
+    >
+      <h2 id="search-chosen" ref={heading} tabIndex={-1} className="sr-only">
+        {place.name}の指数
+      </h2>
       <div className="flex gap-3">
         <DateSelect
           id="search-date"
@@ -31,7 +50,7 @@ function Chosen({ place }: { place: PlaceCandidate }) {
       <RemoteView state={state}>
         {(index) => <IndexView index={index} />}
       </RemoteView>
-    </div>
+    </section>
   );
 }
 
@@ -87,6 +106,7 @@ export function SearchPage() {
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [chosen, setChosen] = useState<PlaceCandidate | null>(null);
+  const [picks, setPicks] = useState(0);
   const { choosePlace } = usePlace();
   const state = useRemote<Candidates | null>(
     async (signal) =>
@@ -98,6 +118,7 @@ export function SearchPage() {
 
   function pick(candidate: PlaceCandidate) {
     setChosen(candidate);
+    setPicks((count) => count + 1);
     choosePlace({
       name: candidate.name,
       latitude: candidate.latitude,
@@ -146,7 +167,11 @@ export function SearchPage() {
       )}
 
       {chosen && (
-        <Chosen key={`${chosen.latitude},${chosen.longitude}`} place={chosen} />
+        <Chosen
+          key={`${chosen.latitude},${chosen.longitude}`}
+          place={chosen}
+          pick={picks}
+        />
       )}
     </div>
   );
