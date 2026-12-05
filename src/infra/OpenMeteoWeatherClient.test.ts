@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { ERROR_CODES } from "../constants/errorCodes";
 import { HttpError } from "../domain/HttpError";
+import type { Observation } from "../domain/TouringIndex";
 import type { AirQualityLevel, WeatherCondition } from "../domain/Weather";
 import airQualityMoment from "./fixtures/openMeteo/air-quality-moment.json";
 import airQualityWeek from "./fixtures/openMeteo/air-quality-week.json";
@@ -48,16 +49,30 @@ function clientWith(handlers: Partial<Record<string, Handler>>) {
   return { client, requests: provider.requests };
 }
 
+/** The one hour of the day's readings that a test looks at. */
+async function readHour(
+  client: OpenMeteoWeatherClient,
+  moment: { date: string; hour: number },
+) {
+  const day = await client.getHourlyObservations(tokyo, moment.date);
+  return {
+    observation: day.hours.find((h) => h.hour === moment.hour)
+      ?.observation as Observation,
+    source: day.source,
+    fetchedAt: day.fetchedAt,
+  };
+}
+
 const recordedMoment = {
   [FORECAST_HOST]: () => json(structuredClone(forecastMoment)),
   [AIR_QUALITY_HOST]: () => json(structuredClone(airQualityMoment)),
 };
 
-describe("OpenMeteoWeatherClient.getObservation", () => {
+describe("OpenMeteoWeatherClient.getHourlyObservations", () => {
   test("returns the eight factors of the requested hour from recorded responses", async () => {
     const { client } = clientWith(recordedMoment);
 
-    const reading = await client.getObservation(tokyo, tenOClock);
+    const reading = await readHour(client, tenOClock);
 
     expect(reading.observation).toEqual({
       condition: "clear",
@@ -76,21 +91,42 @@ describe("OpenMeteoWeatherClient.getObservation", () => {
   test("selects the hour asked for, not the first hour of the day", async () => {
     const { client } = clientWith(recordedMoment);
 
-    const reading = await client.getObservation(tokyo, {
-      type: "moment",
-      date: "2026-11-20",
-      hour: 8,
-    });
+    const reading = await readHour(client, { date: "2026-11-20", hour: 8 });
 
     expect(reading.observation.temperature).toBe(10.6);
     expect(reading.observation.visibility).toBe(9.1);
     expect(reading.observation.airQuality).toBe("medium");
   });
 
+  test("returns the observation of each of the 24 hours of the day", async () => {
+    const { client } = clientWith(recordedMoment);
+
+    const day = await client.getHourlyObservations(tokyo, "2026-11-20");
+
+    expect(day.hours.map((h) => h.hour)).toEqual(
+      Array.from({ length: 24 }, (_, hour) => hour),
+    );
+    expect(day.hours[8].observation.temperature).toBe(10.6);
+    expect(day.hours[10].observation.temperature).toBe(13.1);
+    expect(day.source).toBe("Open-Meteo");
+    expect(day.fetchedAt).toBe("2026-11-20T01:30:00.000Z");
+  });
+
+  test("makes one forecast request and one air-quality request for the whole day", async () => {
+    const { client, requests } = clientWith(recordedMoment);
+
+    await client.getHourlyObservations(tokyo, "2026-11-20");
+
+    expect(requests.map((r) => r.url.host).sort()).toEqual([
+      AIR_QUALITY_HOST,
+      FORECAST_HOST,
+    ]);
+  });
+
   test("asks Open-Meteo for the place in metres per second and Japan Standard Time", async () => {
     const { client, requests } = clientWith(recordedMoment);
 
-    await client.getObservation(tokyo, tenOClock);
+    await readHour(client, tenOClock);
 
     const forecast = requests.find((r) => r.url.host === FORECAST_HOST);
     const airQuality = requests.find((r) => r.url.host === AIR_QUALITY_HOST);
@@ -127,7 +163,7 @@ describe("OpenMeteoWeatherClient.getObservation", () => {
     test("sends no key, token, or authorization header although credentials sit in the environment", async () => {
       const { client, requests } = clientWith(recordedMoment);
 
-      const reading = await client.getObservation(tokyo, tenOClock);
+      const reading = await readHour(client, tenOClock);
 
       expect(reading.observation.temperature).toBe(13.1);
       expect(requests.length).toBeGreaterThan(0);
@@ -182,7 +218,7 @@ describe("OpenMeteoWeatherClient.getObservation", () => {
           [FORECAST_HOST]: () => json(forecast),
         });
 
-        const reading = await client.getObservation(tokyo, tenOClock);
+        const reading = await readHour(client, tenOClock);
 
         expect(reading.observation.condition).toBe(condition);
       });
@@ -207,7 +243,7 @@ describe("OpenMeteoWeatherClient.getObservation", () => {
           [AIR_QUALITY_HOST]: () => json(airQuality),
         });
 
-        const reading = await client.getObservation(tokyo, tenOClock);
+        const reading = await readHour(client, tenOClock);
 
         expect(reading.observation.airQuality).toBe(level);
       });
@@ -220,7 +256,7 @@ function recorded(body: unknown): any {
   return structuredClone(body);
 }
 
-describe("OpenMeteoWeatherClient.getObservation with incomplete coverage", () => {
+describe("OpenMeteoWeatherClient.getHourlyObservations with incomplete coverage", () => {
   test("yields a missing air quality, not an error, when the air-quality value for the hour is null", async () => {
     const airQuality = recorded(airQualityMoment);
     airQuality.hourly.us_aqi[10] = null;
@@ -229,7 +265,7 @@ describe("OpenMeteoWeatherClient.getObservation with incomplete coverage", () =>
       [AIR_QUALITY_HOST]: () => json(airQuality),
     });
 
-    const reading = await client.getObservation(tokyo, tenOClock);
+    const reading = await readHour(client, tenOClock);
 
     expect(reading.observation).toEqual({
       condition: "clear",
@@ -249,7 +285,7 @@ describe("OpenMeteoWeatherClient.getObservation with incomplete coverage", () =>
       [AIR_QUALITY_HOST]: () => json({ latitude: 35.7, longitude: 139.8 }),
     });
 
-    const reading = await client.getObservation(tokyo, tenOClock);
+    const reading = await readHour(client, tenOClock);
 
     expect(reading.observation.temperature).toBe(13.1);
     expect("airQuality" in reading.observation).toBe(false);
@@ -261,7 +297,7 @@ describe("OpenMeteoWeatherClient.getObservation with incomplete coverage", () =>
       [AIR_QUALITY_HOST]: () => json({ error: true, reason: "down" }, 503),
     });
 
-    const reading = await client.getObservation(tokyo, tenOClock);
+    const reading = await readHour(client, tenOClock);
 
     expect(reading.observation.temperature).toBe(13.1);
     expect("airQuality" in reading.observation).toBe(false);
@@ -276,7 +312,7 @@ describe("OpenMeteoWeatherClient.getObservation with incomplete coverage", () =>
       [FORECAST_HOST]: () => json(forecast),
     });
 
-    const reading = await client.getObservation(tokyo, tenOClock);
+    const reading = await readHour(client, tenOClock);
 
     expect("visibility" in reading.observation).toBe(false);
     expect("uvIndex" in reading.observation).toBe(false);
@@ -284,13 +320,13 @@ describe("OpenMeteoWeatherClient.getObservation with incomplete coverage", () =>
   });
 });
 
-describe("OpenMeteoWeatherClient.getObservation rejecting invalid responses", () => {
+describe("OpenMeteoWeatherClient.getHourlyObservations rejecting invalid responses", () => {
   async function failureOf(
     handlers: Partial<Record<string, Handler>>,
   ): Promise<HttpError> {
     const { client } = clientWith(handlers);
     try {
-      await client.getObservation(tokyo, tenOClock);
+      await client.getHourlyObservations(tokyo, tenOClock.date);
     } catch (error) {
       expect(error).toBeInstanceOf(HttpError);
       return error as HttpError;
@@ -329,6 +365,19 @@ describe("OpenMeteoWeatherClient.getObservation rejecting invalid responses", ()
       expect(error.code).toBe(ERROR_CODES.WEATHER_UPSTREAM_INVALID_RESPONSE);
     });
   }
+
+  test("fails with 502 and an invalid-response code when another hour of the day is invalid", async () => {
+    const forecast = recorded(forecastMoment);
+    forecast.hourly.relative_humidity_2m[11] = 150;
+
+    const error = await failureOf({
+      ...recordedMoment,
+      [FORECAST_HOST]: () => json(forecast),
+    });
+
+    expect(error.status).toBe(502);
+    expect(error.code).toBe(ERROR_CODES.WEATHER_UPSTREAM_INVALID_RESPONSE);
+  });
 
   test("fails with 502 and an invalid-response code for an air-quality value that is not a number", async () => {
     const airQuality = recorded(airQualityMoment);

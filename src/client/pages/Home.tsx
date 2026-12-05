@@ -5,6 +5,7 @@ import { getIndex } from "../api";
 import { jstToday } from "../clock";
 import { ConsentCard } from "../components/ConsentCard";
 import { IndexView } from "../components/IndexView";
+import { PageTitle } from "../components/PageTitle";
 import { RemoteView } from "../components/Remote";
 import { usePlace } from "../place";
 import { useFocusWhenLost } from "../useFocusWhenLost";
@@ -26,6 +27,7 @@ export function HomePage() {
   return (
     <div className="space-y-10">
       <section className="space-y-2 text-center">
+        <PageTitle name="ホーム" />
         <h1
           ref={heading}
           tabIndex={-1}

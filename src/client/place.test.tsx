@@ -31,7 +31,9 @@ function mount() {
 beforeEach(() => {
   setSystemTime(NOW);
   geolocationCalls = 0;
-  outcome = { position: { latitude: 34.6937, longitude: 135.5023 } };
+  outcome = {
+    position: { latitude: 35.6812361234, longitude: 139.7671254567 },
+  };
   Object.defineProperty(navigator, "geolocation", {
     configurable: true,
     value: {
@@ -83,10 +85,21 @@ describe("enabling the current location", () => {
     expect(result.current.consent).toBe("granted");
     expect(result.current.place).toEqual({
       name: "現在地",
-      latitude: 34.6937,
-      longitude: 135.5023,
+      latitude: 35.68,
+      longitude: 139.77,
     });
     expect(result.current.locationError).toBeNull();
+  });
+
+  test("stores the position rounded to two decimal places", async () => {
+    const { result } = mount();
+
+    await act(() => result.current.enableCurrentLocation());
+
+    const stored = JSON.parse(
+      window.localStorage.getItem("mwi.location") ?? "null",
+    );
+    expect(stored).toMatchObject({ latitude: 35.68, longitude: 139.77 });
   });
 
   test("replaces a place chosen earlier", async () => {

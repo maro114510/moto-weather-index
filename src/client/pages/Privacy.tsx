@@ -1,3 +1,5 @@
+import { PageTitle } from "../components/PageTitle";
+
 const section = "space-y-3";
 const h2 = "font-semibold text-2xl text-blue-700";
 const list = "ml-4 list-disc space-y-2 text-slate-700";
@@ -5,6 +7,7 @@ const list = "ml-4 list-disc space-y-2 text-slate-700";
 export function PrivacyPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-8">
+      <PageTitle name="プライバシーポリシー" />
       <h1 className="text-center font-bold text-3xl">プライバシーポリシー</h1>
       <p className="text-slate-700 leading-relaxed">
         ツーリング日和指数（以下「本サービス」）は、ユーザーのプライバシーを尊重し、個人情報を適切に取り扱います。本ポリシーでは、本サービスにおけるユーザー情報の取扱いを説明します。

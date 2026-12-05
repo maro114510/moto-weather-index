@@ -52,11 +52,13 @@ describe("the home screen", () => {
     expect(screen.getByText("信頼度 中")).toBeTruthy();
   });
 
-  test("shows the server's message and loads again on retry after a failure", async () => {
+  test("shows the Japanese message and loads again on retry after a failure", async () => {
     fake.answer(() => json({ error: "Weather data is unavailable" }, 404));
     renderApp("/");
     const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("Weather data is unavailable");
+    expect(alert.textContent).toContain(
+      "この場所の天気情報を取得できませんでした",
+    );
 
     fake.answer(() => json(completeIndex()));
     await user.click(screen.getByRole("button", { name: "再読み込み" }));
@@ -91,7 +93,7 @@ describe("the home screen", () => {
 
 describe("the current-location consent on the home screen", () => {
   test("offers the choice while consent is unset and shows the index for the position once granted", async () => {
-    stubGeolocation({ latitude: 34.6937, longitude: 135.5023 });
+    stubGeolocation({ latitude: 35.6812361234, longitude: 139.7671254567 });
     renderApp("/");
     await screen.findByLabelText("ツーリング指数");
 
@@ -100,8 +102,9 @@ describe("the current-location consent on the home screen", () => {
     );
 
     await waitFor(() =>
-      expect(fake.requests.at(-1)?.searchParams.get("lat")).toBe("34.6937"),
+      expect(fake.requests.at(-1)?.searchParams.get("lat")).toBe("35.68"),
     );
+    expect(fake.requests.at(-1)?.searchParams.get("lon")).toBe("139.77");
     expect(fake.requests.at(-1)?.searchParams.get("name")).toBe("現在地");
   });
 
