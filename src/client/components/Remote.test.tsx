@@ -13,6 +13,20 @@ function show(state: Remote<string>, reload = () => {}) {
   );
 }
 
+function Retrying() {
+  const [state, setState] = useState<Remote<string>>({
+    status: "error",
+    error: new Error("通信に失敗しました"),
+  });
+  return (
+    <RemoteView
+      state={{ ...state, reload: () => setState({ status: "loading" }) }}
+    >
+      {(data) => <p>{data}</p>}
+    </RemoteView>
+  );
+}
+
 describe("RemoteView", () => {
   test("announces loading and renders no data", () => {
     show({ status: "loading" });
@@ -40,19 +54,6 @@ describe("RemoteView", () => {
   });
 
   test("keeps focus off the page body once retry replaces the error with loading", async () => {
-    function Retrying() {
-      const [state, setState] = useState<Remote<string>>({
-        status: "error",
-        error: new Error("通信に失敗しました"),
-      });
-      return (
-        <RemoteView
-          state={{ ...state, reload: () => setState({ status: "loading" }) }}
-        >
-          {(data) => <p>{data}</p>}
-        </RemoteView>
-      );
-    }
     render(<Retrying />);
 
     await userEvent.click(screen.getByRole("button", { name: "再読み込み" }));
