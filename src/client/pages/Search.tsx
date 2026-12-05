@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 import { getIndex, type PlaceCandidate, searchPlaces } from "../api";
 import { jstHour, jstToday } from "../clock";
 import { IndexView } from "../components/IndexView";
+import { PageTitle } from "../components/PageTitle";
 import { DateSelect, HourSelect } from "../components/Pickers";
 import { RemoteView } from "../components/Remote";
 import { usePlace } from "../place";
@@ -107,6 +108,7 @@ export function SearchPage() {
 
   return (
     <div className="space-y-6">
+      <PageTitle name="地域・日付指定" />
       <h1 className="font-bold text-3xl text-slate-900">地域・日付指定</h1>
 
       <form onSubmit={submit} className="flex gap-2">

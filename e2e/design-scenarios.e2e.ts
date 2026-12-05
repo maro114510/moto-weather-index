@@ -207,3 +207,52 @@ test("a client route opens directly and an unknown one says so", async ({
     page.getByRole("heading", { name: "ページが見つかりません" }),
   ).toBeVisible();
 });
+
+test("every screen has its own title ending in the service name", async ({
+  page,
+}) => {
+  await stubApi(page, {
+    "/api/index": () => index(),
+    "/api/horizon": () => ({ place, days: [] }),
+  });
+  const today = new Date().toISOString().slice(0, 10);
+
+  const titles: string[] = [];
+  for (const path of [
+    "/",
+    "/search",
+    "/calendar",
+    `/details/${today}`,
+    "/settings",
+    "/privacy",
+    "/terms",
+    "/no-such-page",
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const title = await page.title();
+    expect(title).toMatch(/ \| ツーリング日和指数$/);
+    titles.push(title);
+  }
+
+  expect(new Set(titles).size).toBe(titles.length);
+});
+
+test("following a navigation link moves focus to the heading, a first load does not", async ({
+  page,
+}) => {
+  await stubApi(page, { "/api/index": () => index() });
+  const heading = page.getByRole("heading", { level: 1 });
+
+  await page.goto("/");
+  await expect(heading).toBeVisible();
+  await expect(heading).not.toBeFocused();
+
+  await page
+    .getByRole("navigation", { name: "メイン" })
+    .getByRole("link", { name: "設定" })
+    .click();
+
+  await expect(heading).toHaveText("現在地の設定");
+  await expect(heading).toBeFocused();
+});
