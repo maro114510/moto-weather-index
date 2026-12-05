@@ -13,7 +13,7 @@ const linkClass =
   "block rounded-lg bg-slate-900 px-4 py-2 text-center font-medium text-sm text-white hover:bg-slate-700";
 
 export function HomePage() {
-  const { place, consent } = usePlace();
+  const { place, consent, locationError } = usePlace();
   const state = useRemote(
     (signal) => getIndex(place, undefined, signal),
     `${place.latitude},${place.longitude}`,
@@ -31,7 +31,8 @@ export function HomePage() {
         </p>
       </section>
 
-      {consent === "unset" && <ConsentCard />}
+      {(consent === "unset" ||
+        (consent === "granted" && locationError !== null)) && <ConsentCard />}
 
       <RemoteView state={state}>
         {(index) => <IndexView index={index} />}
