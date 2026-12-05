@@ -5,7 +5,6 @@ import {
   type Observation,
   ObservationSchema,
   type Place,
-  type Target,
 } from "../domain/TouringIndex";
 import type { AirQualityLevel, WeatherCondition } from "../domain/Weather";
 import { addDaysToDateString, getJstDateString } from "../utils/dateUtils";
@@ -19,12 +18,9 @@ export const HORIZON_DAYS = 7;
 const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
 const AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality";
 
-export type MomentTarget = Extract<Target, { type: "moment" }>;
-
-export interface WeatherReading {
-  observation: Observation;
+export interface HourlyWeatherReading {
+  hours: { hour: number; observation: Observation }[];
   source: string;
-  /** The time at which the weather source returned the observation. */
   fetchedAt: string;
 }
 
@@ -145,18 +141,18 @@ export class OpenMeteoWeatherClient {
     return parseResponse(HourlyAirQualitySchema, body).hourly;
   }
 
-  async getObservation(
+  /** Every hour of the date, from one forecast and one air-quality request. */
+  async getHourlyObservations(
     place: Pick<Place, "latitude" | "longitude">,
-    moment: MomentTarget,
-  ): Promise<WeatherReading> {
+    date: string,
+  ): Promise<HourlyWeatherReading> {
     const common = {
       latitude: String(place.latitude),
       longitude: String(place.longitude),
       timezone: "Asia/Tokyo",
-      start_date: moment.date,
-      end_date: moment.date,
+      start_date: date,
+      end_date: date,
     };
-    const hourKey = `${moment.date}T${String(moment.hour).padStart(2, "0")}:00`;
     const [forecastBody, airQualityHourly] = await Promise.all([
       this.getJson(FORECAST_URL, {
         ...common,
@@ -167,40 +163,45 @@ export class OpenMeteoWeatherClient {
       this.getHourlyUsAqi(common),
     ]);
 
-    const usAqi =
-      airQualityHourly?.us_aqi[airQualityHourly.time.indexOf(hourKey)] ??
-      undefined;
     const { hourly } = parseResponse(HourlyForecastSchema, forecastBody);
-    const index = hourly.time.indexOf(hourKey);
-    if (index === -1) throw invalidResponse("hourly.time", hourKey);
 
-    const code = hourly.weather_code[index];
-    const visibilityMetres = hourly.visibility[index];
-    const parsed = ObservationSchema.safeParse(
-      withoutUndefined({
-        condition: code == null ? undefined : conditionFromWmoCode(code),
-        temperature: hourly.temperature_2m[index] ?? undefined,
-        windSpeed: hourly.wind_speed_10m[index] ?? undefined,
-        humidity: hourly.relative_humidity_2m[index] ?? undefined,
-        visibility:
-          visibilityMetres == null ? undefined : visibilityMetres / 1000,
-        precipitationProbability:
-          hourly.precipitation_probability[index] ?? undefined,
-        uvIndex: hourly.uv_index[index] ?? undefined,
-        airQuality:
-          usAqi === undefined ? undefined : airQualityFromUsAqi(usAqi),
-      }),
-    );
-    if (!parsed.success) {
-      const issue = parsed.error.issues[0];
-      throw invalidResponse(
-        issue?.path.join(".") ?? "observation",
-        issue?.message,
+    const hours = Array.from({ length: 24 }, (_, hour) => {
+      const hourKey = `${date}T${String(hour).padStart(2, "0")}:00`;
+      const usAqi =
+        airQualityHourly?.us_aqi[airQualityHourly.time.indexOf(hourKey)] ??
+        undefined;
+      const index = hourly.time.indexOf(hourKey);
+      if (index === -1) throw invalidResponse("hourly.time", hourKey);
+
+      const code = hourly.weather_code[index];
+      const visibilityMetres = hourly.visibility[index];
+      const parsed = ObservationSchema.safeParse(
+        withoutUndefined({
+          condition: code == null ? undefined : conditionFromWmoCode(code),
+          temperature: hourly.temperature_2m[index] ?? undefined,
+          windSpeed: hourly.wind_speed_10m[index] ?? undefined,
+          humidity: hourly.relative_humidity_2m[index] ?? undefined,
+          visibility:
+            visibilityMetres == null ? undefined : visibilityMetres / 1000,
+          precipitationProbability:
+            hourly.precipitation_probability[index] ?? undefined,
+          uvIndex: hourly.uv_index[index] ?? undefined,
+          airQuality:
+            usAqi === undefined ? undefined : airQualityFromUsAqi(usAqi),
+        }),
       );
-    }
+      if (!parsed.success) {
+        const issue = parsed.error.issues[0];
+        throw invalidResponse(
+          issue?.path.join(".") ?? "observation",
+          issue?.message,
+        );
+      }
+      return { hour, observation: parsed.data };
+    });
 
     return {
-      observation: parsed.data,
+      hours,
       source: OPEN_METEO_SOURCE,
       fetchedAt: this.now().toISOString(),
     };

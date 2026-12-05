@@ -24,6 +24,10 @@ const CONSENT_KEY = "mwi.consent";
 const LOCATION_TTL_MS = 24 * 60 * 60 * 1000;
 const CURRENT_LOCATION_NAME = "現在地";
 
+function roundToTwoDecimals(degrees: number): number {
+  return Math.round(degrees * 100) / 100;
+}
+
 const StoredLocationSchema = z.object({
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
@@ -121,8 +125,8 @@ export function PlaceProvider({ children }: { children: ReactNode }) {
           geolocation.getCurrentPosition(resolve, reject, { timeout: 10_000 }),
       );
       const stored = {
-        latitude: coords.latitude,
-        longitude: coords.longitude,
+        latitude: roundToTwoDecimals(coords.latitude),
+        longitude: roundToTwoDecimals(coords.longitude),
         savedAt: Date.now(),
       };
       write(LOCATION_KEY, stored);

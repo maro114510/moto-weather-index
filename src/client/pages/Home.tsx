@@ -4,6 +4,7 @@ import { getIndex } from "../api";
 import { jstToday } from "../clock";
 import { ConsentCard } from "../components/ConsentCard";
 import { INDEX_MIN_HEIGHT, IndexView } from "../components/IndexView";
+import { PageTitle } from "../components/PageTitle";
 import { RemoteView } from "../components/Remote";
 import { usePlace } from "../place";
 import { useRemote } from "../useRemote";
@@ -21,6 +22,7 @@ export function HomePage() {
   return (
     <div className="space-y-10">
       <section className="space-y-2 text-center">
+        <PageTitle name="ホーム" />
         <h1 className="font-bold text-3xl text-slate-900 md:text-4xl">
           ツーリング日和指数
         </h1>

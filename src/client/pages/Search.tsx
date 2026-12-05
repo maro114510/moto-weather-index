@@ -2,8 +2,10 @@ import { type FormEvent, useState } from "react";
 import { getIndex, type PlaceCandidate, searchPlaces } from "../api";
 import { jstHour, jstToday } from "../clock";
 import { INDEX_MIN_HEIGHT, IndexView } from "../components/IndexView";
+import { PageTitle } from "../components/PageTitle";
 import { DateSelect, HourSelect } from "../components/Pickers";
 import { RemoteView } from "../components/Remote";
+import { usePlace } from "../place";
 import { useRemote } from "../useRemote";
 
 function Chosen({ place }: { place: PlaceCandidate }) {
@@ -78,6 +80,7 @@ export function SearchPage() {
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [chosen, setChosen] = useState<PlaceCandidate | null>(null);
+  const { choosePlace } = usePlace();
   const state = useRemote<Candidates | null>(
     async (signal) =>
       submitted === null
@@ -85,6 +88,15 @@ export function SearchPage() {
         : { places: await searchPlaces(submitted, signal), term: submitted },
     submitted ?? "",
   );
+
+  function pick(candidate: PlaceCandidate) {
+    setChosen(candidate);
+    choosePlace({
+      name: candidate.name,
+      latitude: candidate.latitude,
+      longitude: candidate.longitude,
+    });
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -96,6 +108,7 @@ export function SearchPage() {
 
   return (
     <div className="space-y-6">
+      <PageTitle name="地域・日付指定" />
       <h1 className="font-bold text-3xl text-slate-900">地域・日付指定</h1>
 
       <form onSubmit={submit} className="flex gap-2">
@@ -118,7 +131,7 @@ export function SearchPage() {
       {submitted !== null && (
         <RemoteView state={state}>
           {(result) =>
-            result && <Results places={result.places} onPick={setChosen} />
+            result && <Results places={result.places} onPick={pick} />
           }
         </RemoteView>
       )}
