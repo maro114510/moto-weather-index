@@ -286,7 +286,8 @@ async function stubWeek(page: Page) {
 
 async function enlargeText(page: Page, percent: number) {
   await page.addInitScript((size) => {
-    document.addEventListener("DOMContentLoaded", () => {
+    // Set before the application's deferred script runs, so it starts at this size.
+    document.addEventListener("readystatechange", () => {
       document.documentElement.style.fontSize = `${size}%`;
     });
   }, percent);
@@ -340,6 +341,11 @@ for (const percent of [150, 200]) {
     await page.goto("/calendar");
 
     const week = page.getByRole("list", { name: "1週間の指数" });
+    expect(
+      await page.evaluate(
+        () => getComputedStyle(document.documentElement).fontSize,
+      ),
+    ).toBe(`${(16 * percent) / 100}px`);
     await expect(week.getByRole("button")).toHaveCount(7);
     const afterWeek = page
       .getByRole("region", { name: "選択した日の指数" })
