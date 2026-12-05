@@ -126,7 +126,7 @@ describe("the calendar screen", () => {
     fake.answer(() => json({ error: "External service unavailable" }, 503));
     renderApp("/calendar");
     expect((await screen.findByRole("alert")).textContent).toContain(
-      "External service unavailable",
+      "天気情報の取得元につながりません",
     );
 
     answerWith(weekOf(DATES));
