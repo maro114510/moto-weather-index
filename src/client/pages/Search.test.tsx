@@ -163,6 +163,41 @@ describe("the search screen", () => {
   });
 });
 
+describe("the candidate a rider chooses in the search", () => {
+  function pressedCandidates() {
+    return screen
+      .getAllByRole("button", { name: /渋谷/ })
+      .filter((button) => button.getAttribute("aria-pressed") === "true")
+      .map((button) => button.textContent);
+  }
+
+  test("is marked as pressed while the other candidates are not", async () => {
+    renderApp("/search");
+    await search("渋谷");
+    const kyoto = await screen.findByRole("button", { name: /京都府 京都市/ });
+    const tokyo = screen.getByRole("button", { name: /東京都 渋谷区/ });
+    expect(kyoto.getAttribute("aria-pressed")).toBe("false");
+    expect(tokyo.getAttribute("aria-pressed")).toBe("false");
+
+    await user.click(kyoto);
+
+    expect(kyoto.getAttribute("aria-pressed")).toBe("true");
+    expect(tokyo.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  test("hands the mark to the candidate chosen next", async () => {
+    renderApp("/search");
+    await search("渋谷");
+    await user.click(
+      await screen.findByRole("button", { name: /京都府 京都市/ }),
+    );
+
+    await user.click(screen.getByRole("button", { name: /東京都 渋谷区/ }));
+
+    expect(pressedCandidates()).toEqual(["渋谷東京都 渋谷区"]);
+  });
+});
+
 describe("the place a rider chooses in the search", () => {
   const hakone = {
     name: "箱根町",
