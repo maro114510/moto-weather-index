@@ -9,7 +9,7 @@ const HOURS = [
   22, 23,
 ];
 
-const selectClass = "rounded-lg border border-slate-300 bg-white px-3 py-2";
+const selectClass = "rounded-lg border border-slate-500 bg-white px-3 py-2";
 
 export function HourSelect({
   id,

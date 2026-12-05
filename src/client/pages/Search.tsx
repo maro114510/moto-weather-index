@@ -118,7 +118,7 @@ export function SearchPage() {
           placeholder="例: 箱根、金沢"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2"
+          className="flex-1 rounded-lg border border-slate-500 bg-white px-4 py-2"
         />
         <button
           type="submit"
