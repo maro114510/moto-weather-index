@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { getIndex } from "../api";
 import { jstToday } from "../clock";
 import { ConsentCard } from "../components/ConsentCard";
-import { IndexView } from "../components/IndexView";
+import { INDEX_MIN_HEIGHT, IndexView } from "../components/IndexView";
 import { PageTitle } from "../components/PageTitle";
 import { RemoteView } from "../components/Remote";
 import { usePlace } from "../place";
@@ -33,7 +33,7 @@ export function HomePage() {
 
       {consent === "unset" && <ConsentCard />}
 
-      <RemoteView state={state}>
+      <RemoteView state={state} className={INDEX_MIN_HEIGHT}>
         {(index) => <IndexView index={index} />}
       </RemoteView>
 

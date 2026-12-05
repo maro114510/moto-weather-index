@@ -14,22 +14,30 @@ export function useRemote<T>(
   load: (signal: AbortSignal) => Promise<T>,
   key: string,
 ): Remote<T> & { reload: () => void } {
-  const [state, setState] = useState<Remote<T>>({ status: "loading" });
+  const [state, setState] = useState<{ key: string; value: Remote<T> }>({
+    key,
+    value: { status: "loading" },
+  });
   const [attempt, setAttempt] = useState(0);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: key names what load loads
   useEffect(() => {
     const controller = new AbortController();
-    setState({ status: "loading" });
+    setState({ key, value: { status: "loading" } });
     load(controller.signal).then(
       (data) => {
-        if (!controller.signal.aborted) setState({ status: "ready", data });
+        if (!controller.signal.aborted) {
+          setState({ key, value: { status: "ready", data } });
+        }
       },
       (error: unknown) => {
         if (controller.signal.aborted) return;
         setState({
-          status: "error",
-          error: error instanceof Error ? error : new Error(String(error)),
+          key,
+          value: {
+            status: "error",
+            error: error instanceof Error ? error : new Error(String(error)),
+          },
         });
       },
     );
@@ -37,5 +45,9 @@ export function useRemote<T>(
   }, [key, attempt]);
 
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  return { ...state, reload };
+  // The state of an earlier key is never shown for the new one, even for the
+  // render before the effect resets it.
+  const current: Remote<T> =
+    state.key === key ? state.value : { status: "loading" };
+  return { ...current, reload };
 }
