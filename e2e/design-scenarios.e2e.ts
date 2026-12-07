@@ -364,3 +364,72 @@ test("the selected calendar day's border stands out from its background", async 
 
   expect(contrast).toBeGreaterThanOrEqual(MIN_BOUNDARY_CONTRAST);
 });
+
+test("the interface document and the single-page fallback carry the security headers", async ({
+  request,
+}) => {
+  const today = new Date().toISOString().slice(0, 10);
+
+  for (const path of ["/", `/details/${today}`, "/no-such-page"]) {
+    const headers = (await request.get(path)).headers();
+
+    expect(headers["content-security-policy"], path).toBe(
+      "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
+    );
+    expect(headers["x-frame-options"], path).toBe("DENY");
+    expect(headers["x-content-type-options"], path).toBe("nosniff");
+    expect(headers["referrer-policy"], path).toBe(
+      "strict-origin-when-cross-origin",
+    );
+    expect(headers["permissions-policy"], path).toBe("geolocation=(self)");
+  }
+});
+
+test("no screen or the consent flow triggers a Content Security Policy violation", async ({
+  context,
+  page,
+}) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 35.6812, longitude: 139.7671 });
+  await stubApi(page, {
+    "/api/index": () => index(),
+    "/api/horizon": () => ({ place, days: [] }),
+    "/api/places": () => ({ places: [] }),
+  });
+  const violations: string[] = [];
+  await page.addInitScript(() => {
+    document.addEventListener("securitypolicyviolation", (event) => {
+      console.error(`CSP ${event.violatedDirective} ${event.blockedURI}`);
+    });
+  });
+  page.on("console", (message) => {
+    if (/Content Security Policy|^CSP /.test(message.text())) {
+      violations.push(message.text());
+    }
+  });
+  const today = new Date().toISOString().slice(0, 10);
+
+  for (const path of [
+    "/",
+    "/search",
+    "/calendar",
+    `/details/${today}`,
+    "/settings",
+    "/privacy",
+    "/terms",
+    "/no-such-page",
+  ]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  }
+
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "同意して現在地を利用" }).click();
+  await expect(page.getByRole("button", { name: "同意を撤回" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await page.getByRole("button", { name: "同意を撤回" }).click();
+  await page.getByRole("button", { name: "同意しない" }).click();
+  await expect(page.getByText("現在地を使用しない設定です。")).toBeVisible();
+
+  expect(violations).toEqual([]);
+});
