@@ -56,6 +56,29 @@ describe("the settings screen", () => {
     expect(button("現在地を更新")).toBeNull();
   });
 
+  test("moves focus into the consent card when withdrawing removes the focused button", async () => {
+    stubGeolocation({ latitude: 34.6937, longitude: 135.5023 });
+    renderApp("/settings");
+    await user.click(button("同意して現在地を利用") as HTMLElement);
+    await user.click(await screen.findByRole("button", { name: "同意を撤回" }));
+
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "現在地の利用" }),
+    );
+  });
+
+  test("moves focus into the consent card when declining removes the focused button", async () => {
+    renderApp("/settings");
+
+    await user.click(button("同意しない") as HTMLElement);
+
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "現在地の利用" }),
+    );
+  });
+
   test("shows why the location could not be used and keeps the choice available", async () => {
     stubGeolocation({ code: 1 });
     renderApp("/settings");
