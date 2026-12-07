@@ -1,14 +1,22 @@
 import { MapPin } from "lucide-react";
+import { useRef } from "react";
 import { usePlace } from "../place";
+import { useFocusWhenLost } from "../useFocusWhenLost";
 
 const button = "rounded-lg px-4 py-2 font-medium text-sm disabled:opacity-60";
 const primary = `${button} bg-slate-900 text-white hover:bg-slate-700`;
 const secondary = `${button} border border-slate-300 bg-white text-slate-800 hover:bg-slate-50`;
 
-/** The only place the rider grants, uses, or withdraws the current location. */
+/**
+ * The only place the rider grants, uses, or withdraws the current location.
+ * Declining and withdrawing remove the button that has focus, so focus moves to
+ * the card's heading.
+ */
 export function ConsentCard() {
   const place = usePlace();
   const { consent, isLocating } = place;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useFocusWhenLost(heading, consent);
 
   return (
     <section
@@ -16,8 +24,10 @@ export function ConsentCard() {
       className="space-y-3 rounded-2xl border border-sky-200 bg-sky-50/70 p-5"
     >
       <h2
+        ref={heading}
+        tabIndex={-1}
         id="consent-title"
-        className="flex items-center gap-2 font-semibold text-slate-900"
+        className="flex items-center gap-2 font-semibold text-slate-900 outline-none"
       >
         <MapPin aria-hidden className="size-5 text-sky-700" />
         現在地の利用

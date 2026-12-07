@@ -34,6 +34,14 @@ describe("the home screen", () => {
     expect(url.searchParams.has("date")).toBe(false);
   });
 
+  test("describes the index by weather conditions only, without road safety", () => {
+    renderApp("/");
+
+    const description = screen.getByText(/ツーリングの快適さを0から100/);
+    expect(description.textContent).toContain("天気");
+    expect(description.textContent).not.toContain("道路");
+  });
+
   test("shows loading before the index arrives", () => {
     renderApp("/");
 
@@ -64,6 +72,19 @@ describe("the home screen", () => {
     await user.click(screen.getByRole("button", { name: "再読み込み" }));
 
     expect(await screen.findByLabelText("ツーリング指数")).toBeTruthy();
+  });
+
+  test("keeps focus inside the page while retrying a failure and after the index arrives", async () => {
+    fake.answer(() => json({ error: "Weather data is unavailable" }, 404));
+    renderApp("/");
+    await screen.findByRole("alert");
+
+    fake.answer(() => json(completeIndex()));
+    await user.click(screen.getByRole("button", { name: "再読み込み" }));
+    expect(document.activeElement).not.toBe(document.body);
+
+    await screen.findByLabelText("ツーリング指数");
+    expect(document.activeElement).not.toBe(document.body);
   });
 
   test("links to the search, the week, and today's details", async () => {
@@ -104,6 +125,52 @@ describe("the current-location consent on the home screen", () => {
     expect(
       screen.queryByRole("button", { name: "同意して現在地を利用" }),
     ).toBeNull();
+  });
+
+  test("moves focus to the page heading when granting removes the focused button", async () => {
+    stubGeolocation({ latitude: 34.6937, longitude: 135.5023 });
+    renderApp("/");
+    await screen.findByLabelText("ツーリング指数");
+
+    await user.click(
+      screen.getByRole("button", { name: "同意して現在地を利用" }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "同意して現在地を利用" }),
+      ).toBeNull(),
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "ツーリング日和指数" }),
+    );
+  });
+
+  test("keeps focus on the grant button when the location could not be used", async () => {
+    stubGeolocation({ code: 1 });
+    renderApp("/");
+    await screen.findByLabelText("ツーリング指数");
+
+    await user.click(
+      screen.getByRole("button", { name: "同意して現在地を利用" }),
+    );
+
+    await screen.findByRole("alert");
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "同意して現在地を利用" }),
+    );
+  });
+
+  test("moves focus to the page heading when declining removes the focused button", async () => {
+    renderApp("/");
+    await screen.findByLabelText("ツーリング指数");
+
+    await user.click(screen.getByRole("button", { name: "同意しない" }));
+
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "ツーリング日和指数" }),
+    );
   });
 });
 
