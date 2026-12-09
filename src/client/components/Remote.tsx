@@ -1,11 +1,17 @@
 import { type ReactNode, useRef } from "react";
 import type { Remote } from "../useRemote";
 
+/**
+ * `className` styles a wrapper around every state, so a caller can reserve
+ * the room its data takes and the page does not move as the state changes.
+ */
 export function RemoteView<T>({
   state,
+  className,
   children,
 }: {
   state: Remote<T> & { reload: () => void };
+  className?: string;
   children: (data: T) => ReactNode;
 }) {
   const anchor = useRef<HTMLDivElement>(null);
@@ -16,7 +22,13 @@ export function RemoteView<T>({
   };
 
   return (
-    <div ref={anchor} tabIndex={-1} className="outline-none">
+    <div
+      ref={anchor}
+      tabIndex={-1}
+      className={
+        className === undefined ? "outline-none" : `outline-none ${className}`
+      }
+    >
       <RemoteBody state={state} retry={retry}>
         {children}
       </RemoteBody>

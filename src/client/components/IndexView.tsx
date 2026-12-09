@@ -9,6 +9,9 @@ import {
 
 const OPEN_METEO_URL = "https://open-meteo.com/";
 
+/** The height of a complete index card at phone widths, rounded up. */
+export const INDEX_MIN_HEIGHT = "min-h-[36rem]";
+
 /**
  * Presents one index completely: its place and target, score and rating,
  * factors, missing factors, confidence, source, and freshness. Every screen
