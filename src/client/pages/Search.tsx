@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { getIndex, type PlaceCandidate, searchPlaces } from "../api";
 import { jstHour, jstToday } from "../clock";
-import { IndexView } from "../components/IndexView";
+import { INDEX_MIN_HEIGHT, IndexView } from "../components/IndexView";
 import { PageTitle } from "../components/PageTitle";
 import { DateSelect, HourSelect } from "../components/Pickers";
 import { RemoteView } from "../components/Remote";
@@ -28,7 +28,7 @@ function Chosen({ place }: { place: PlaceCandidate }) {
         />
         <HourSelect id="search-hour" value={hour} onChange={setHour} />
       </div>
-      <RemoteView state={state}>
+      <RemoteView state={state} className={INDEX_MIN_HEIGHT}>
         {(index) => <IndexView index={index} />}
       </RemoteView>
     </div>
