@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { getIndex } from "../api";
 import { jstToday } from "../clock";
 import { ConsentCard } from "../components/ConsentCard";
-import { IndexView } from "../components/IndexView";
+import { INDEX_MIN_HEIGHT, IndexView } from "../components/IndexView";
 import { PageTitle } from "../components/PageTitle";
 import { RemoteView } from "../components/Remote";
 import { usePlace } from "../place";
@@ -15,7 +15,7 @@ const linkClass =
   "block rounded-lg bg-slate-900 px-4 py-2 text-center font-medium text-sm text-white hover:bg-slate-700";
 
 export function HomePage() {
-  const { place, consent } = usePlace();
+  const { place, consent, locationError } = usePlace();
   const heading = useRef<HTMLHeadingElement>(null);
   // Granting or declining removes the consent card, and the button inside it.
   useFocusWhenLost(heading, consent);
@@ -40,9 +40,10 @@ export function HomePage() {
         </p>
       </section>
 
-      {consent === "unset" && <ConsentCard />}
+      {(consent === "unset" ||
+        (consent === "granted" && locationError !== null)) && <ConsentCard />}
 
-      <RemoteView state={state}>
+      <RemoteView state={state} className={INDEX_MIN_HEIGHT}>
         {(index) => <IndexView index={index} />}
       </RemoteView>
 

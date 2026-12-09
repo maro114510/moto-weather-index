@@ -31,7 +31,7 @@ function WeekView({ days }: { days: TouringIndex[] }) {
                 onClick={() => setSelected(day.target.date)}
                 className={`flex h-full w-full flex-col gap-2 rounded-xl border bg-white p-3 text-left ${
                   isSelected
-                    ? "border-cyan-400 ring-2 ring-cyan-300"
+                    ? "border-cyan-400 ring-2 ring-cyan-300 forced-colors:outline-2"
                     : "border-slate-200"
                 }`}
               >

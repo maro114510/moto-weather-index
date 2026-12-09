@@ -3,7 +3,9 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { z } from "zod";
@@ -20,6 +22,8 @@ export const DEFAULT_PLACE: Place = {
 const CHOSEN_KEY = "mwi.place";
 const LOCATION_KEY = "mwi.location";
 const CONSENT_KEY = "mwi.consent";
+/** Remembers that the rider's latest choice was the current location, which the expiry of the position erases. */
+const SOURCE_KEY = "mwi.source";
 /** The privacy policy promises that a stored position leaves the device after a day. */
 const LOCATION_TTL_MS = 24 * 60 * 60 * 1000;
 const CURRENT_LOCATION_NAME = "現在地";
@@ -88,6 +92,10 @@ function readConsent(): Consent {
   return read(CONSENT_KEY, z.enum(["granted", "declined"])) ?? "unset";
 }
 
+function isCurrentLocationLatestChoice(): boolean {
+  return read(SOURCE_KEY, z.literal("current")) === "current";
+}
+
 function failureMessage(error: { code: number } | undefined): string {
   if (error === undefined) return "このブラウザは位置情報に対応していません。";
   if (error.code === 1) {
@@ -109,6 +117,7 @@ export function PlaceProvider({ children }: { children: ReactNode }) {
 
   const choosePlace = useCallback((place: Place) => {
     write(CHOSEN_KEY, place);
+    remove(SOURCE_KEY);
     setChosen(place);
     remove(LOCATION_KEY);
     setLocation(undefined);
@@ -116,7 +125,6 @@ export function PlaceProvider({ children }: { children: ReactNode }) {
 
   const enableCurrentLocation = useCallback(async () => {
     setIsLocating(true);
-    setLocationError(null);
     try {
       const geolocation = navigator.geolocation as Geolocation | undefined;
       if (!geolocation) throw undefined;
@@ -131,8 +139,10 @@ export function PlaceProvider({ children }: { children: ReactNode }) {
       };
       write(LOCATION_KEY, stored);
       write(CONSENT_KEY, "granted");
+      write(SOURCE_KEY, "current");
       setLocation(stored);
       setConsent("granted");
+      setLocationError(null);
     } catch (error) {
       setLocationError(
         failureMessage(
@@ -153,15 +163,30 @@ export function PlaceProvider({ children }: { children: ReactNode }) {
 
   const deleteStoredLocation = useCallback(() => {
     remove(LOCATION_KEY);
+    remove(SOURCE_KEY);
     setLocation(undefined);
   }, []);
 
   const withdrawConsent = useCallback(() => {
     remove(LOCATION_KEY);
     remove(CONSENT_KEY);
+    remove(SOURCE_KEY);
     setLocation(undefined);
     setConsent("unset");
   }, []);
+
+  const [refreshOnOpen] = useState(
+    () =>
+      consent === "granted" &&
+      location === undefined &&
+      isCurrentLocationLatestChoice(),
+  );
+  const refreshStarted = useRef(false);
+  useEffect(() => {
+    if (!refreshOnOpen || refreshStarted.current) return;
+    refreshStarted.current = true;
+    void enableCurrentLocation();
+  }, [refreshOnOpen, enableCurrentLocation]);
 
   const place = useMemo<Place>(
     () =>
