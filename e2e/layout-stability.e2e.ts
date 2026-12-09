@@ -76,6 +76,14 @@ async function layoutShiftSoFar(page: Page) {
   });
 }
 
+/** Picks an hour other than the selected one, so the request key changes at any run time. */
+async function selectAnotherHour(page: Page) {
+  const selector = page.getByLabel("時刻");
+  const hour = (await selector.inputValue()) === "3" ? 4 : 3;
+  await selector.selectOption(String(hour));
+  return String(indexFor(hour).score);
+}
+
 async function forgetLayoutShift(page: Page) {
   await page.evaluate(() => {
     (window as unknown as { shifts: { total: number } }).shifts.total = 0;
@@ -104,8 +112,8 @@ test("the search page does not shift while a new hour loads", async ({
   await expect(page.getByLabel("ツーリング指数")).toBeVisible();
   await forgetLayoutShift(page);
 
-  await page.getByLabel("時刻").selectOption("3");
-  await expect(page.getByLabel("ツーリング指数")).toHaveText("53");
+  const score = await selectAnotherHour(page);
+  await expect(page.getByLabel("ツーリング指数")).toHaveText(score);
 
   expect(await layoutShiftSoFar(page)).toBe(0);
 });
@@ -123,8 +131,8 @@ test("changing the hour on details keeps the scroll position", async ({
   });
   expect(scrolled).toBeGreaterThan(0);
 
-  await page.getByLabel("時刻").selectOption("3");
-  await expect(page.getByLabel("ツーリング指数")).toHaveText("53");
+  const score = await selectAnotherHour(page);
+  await expect(page.getByLabel("ツーリング指数")).toHaveText(score);
 
   expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
 });
