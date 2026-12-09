@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { useRemote } from "./useRemote";
+import { type Remote, useRemote } from "./useRemote";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -85,5 +85,30 @@ describe("useRemote", () => {
     await act(async () => first.resolve("late for a"));
 
     expect(result.current).toMatchObject({ data: "for b" });
+  });
+
+  test("never renders the data of the earlier key once the key changed", async () => {
+    const second = deferred<string>();
+    const rendered: Remote<string>[] = [];
+    const { rerender } = renderHook(
+      ({ key }) => {
+        const state = useRemote(
+          () => (key === "a" ? Promise.resolve("for a") : second.promise),
+          key,
+        );
+        rendered.push(state);
+        return state;
+      },
+      { initialProps: { key: "a" } },
+    );
+    await waitFor(() => expect(rendered.at(-1)?.status).toBe("ready"));
+    rendered.length = 0;
+
+    rerender({ key: "b" });
+
+    expect(rendered.length).toBeGreaterThan(0);
+    expect(rendered.map((state) => state.status)).not.toContain("ready");
+    await act(async () => second.resolve("for b"));
+    expect(rendered.at(-1)).toMatchObject({ data: "for b" });
   });
 });

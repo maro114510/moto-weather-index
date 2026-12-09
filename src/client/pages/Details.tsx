@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { getIndex } from "../api";
 import { addDays, jstHour, jstToday } from "../clock";
-import { IndexView } from "../components/IndexView";
+import { INDEX_MIN_HEIGHT, IndexView } from "../components/IndexView";
 import { PageTitle } from "../components/PageTitle";
 import { FORECAST_DAYS, HourSelect } from "../components/Pickers";
 import { RemoteView } from "../components/Remote";
@@ -24,7 +24,7 @@ function Breakdown({ date }: { date: string }) {
   return (
     <div className="space-y-6">
       <HourSelect id="details-hour" value={hour} onChange={setHour} />
-      <RemoteView state={state}>
+      <RemoteView state={state} className={INDEX_MIN_HEIGHT}>
         {(index) => <IndexView index={index} />}
       </RemoteView>
     </div>
