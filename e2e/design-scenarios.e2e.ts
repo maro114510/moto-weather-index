@@ -257,6 +257,35 @@ test("following a navigation link moves focus to the heading, a first load does 
   await expect(heading).toBeFocused();
 });
 
+test("in forced colors mode the selected day and the current page keep an outline", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  const dates = Array.from({ length: 7 }, (_, i) =>
+    new Date(Date.UTC(2026, 10, 20 + i)).toISOString().slice(0, 10),
+  );
+  await stubApi(page, {
+    "/api/horizon": () => ({
+      place,
+      days: dates.map((date) => index({ target: { type: "day", date } })),
+    }),
+  });
+
+  await page.goto("/calendar");
+
+  const outlineStyle = (locator: ReturnType<Page["locator"]>) =>
+    locator.evaluate((el) => getComputedStyle(el).outlineStyle);
+  await expect(
+    page.getByRole("list", { name: "1週間の指数" }).getByRole("button"),
+  ).toHaveCount(7);
+  expect(
+    await outlineStyle(page.locator('button[aria-pressed="true"]')),
+  ).not.toBe("none");
+  expect(await outlineStyle(page.locator('a[aria-current="page"]'))).not.toBe(
+    "none",
+  );
+});
+
 test("the interface document and the single-page fallback carry the security headers", async ({
   request,
 }) => {

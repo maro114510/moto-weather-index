@@ -47,7 +47,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 className={({ isActive }) =>
                   `flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm ${
                     isActive
-                      ? "bg-slate-900 text-white"
+                      ? "bg-slate-900 text-white forced-colors:outline-2"
                       : "text-slate-600 hover:bg-slate-100"
                   }`
                 }
