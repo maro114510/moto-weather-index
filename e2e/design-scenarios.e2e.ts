@@ -287,6 +287,115 @@ test("choosing a candidate on a phone shows the chosen place's index", async ({
   await expect(page.getByRole("button", { pressed: true })).toHaveText(/候補1/);
 });
 
+const ROUTES = [
+  "/",
+  "/search",
+  "/calendar",
+  "/details/2026-11-20",
+  "/settings",
+  "/privacy",
+  "/terms",
+  "/no-such-page",
+];
+
+const WEEK = Array.from({ length: 7 }, (_, i) =>
+  index({
+    target: {
+      type: "day",
+      date: new Date(Date.UTC(2026, 10, 20 + i)).toISOString().slice(0, 10),
+    },
+  }),
+);
+
+async function stubWeek(page: Page) {
+  await stubApi(page, {
+    "/api/index": () => index(),
+    "/api/horizon": () => ({ place, days: WEEK }),
+  });
+}
+
+async function enlargeText(page: Page, percent: number) {
+  await page.addInitScript((size) => {
+    // Set before the application's deferred script runs, so it starts at this size.
+    document.addEventListener("readystatechange", () => {
+      document.documentElement.style.fontSize = `${size}%`;
+    });
+  }, percent);
+}
+
+for (const percent of [150, 200]) {
+  test(`at 375 pixels wide with text at ${percent} percent, no screen scrolls sideways and the header holds its content`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await enlargeText(page, percent);
+    await stubWeek(page);
+
+    for (const path of ROUTES) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+      const scrollWidth = await page.evaluate(
+        () => document.documentElement.scrollWidth,
+      );
+      expect(scrollWidth, `${path} scroll width`).toBe(375);
+
+      const header = await page.getByRole("banner").evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const content = el.firstElementChild?.getBoundingClientRect();
+        return {
+          fontSize: getComputedStyle(document.documentElement).fontSize,
+          headerHeight: box.height,
+          contentBottom: content?.bottom ?? 0,
+          headerBottom: box.bottom,
+          overflowing: el.scrollHeight > el.clientHeight,
+        };
+      });
+      expect(header.fontSize, `${path} root font size`).toBe(
+        `${(16 * percent) / 100}px`,
+      );
+      expect(header.overflowing, `${path} header overflow`).toBe(false);
+      expect(
+        header.contentBottom,
+        `${path} header content`,
+      ).toBeLessThanOrEqual(header.headerBottom);
+    }
+  });
+
+  test(`on the calendar with text at ${percent} percent, Shift+Tab never leaves the focused day under the header`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await enlargeText(page, percent);
+    await stubWeek(page);
+    await page.goto("/calendar");
+
+    const week = page.getByRole("list", { name: "1週間の指数" });
+    expect(
+      await page.evaluate(
+        () => getComputedStyle(document.documentElement).fontSize,
+      ),
+    ).toBe(`${(16 * percent) / 100}px`);
+    await expect(week.getByRole("button")).toHaveCount(7);
+    const afterWeek = page
+      .getByRole("region", { name: "選択した日の指数" })
+      .getByRole("link", { name: "Open-Meteo" });
+    const lastDay = week.getByRole("button").last();
+    // The browser scrolls only when the target is out of view, so park the day
+    // at the very top of the viewport, where the sticky header covers it.
+    await lastDay.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await afterWeek.evaluate((el) => el.focus({ preventScroll: true }));
+    await page.keyboard.press("Shift+Tab");
+
+    await expect(lastDay).toBeFocused();
+    const top = await lastDay.evaluate((el) => el.getBoundingClientRect().top);
+    const headerBottom = await page
+      .getByRole("banner")
+      .evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(top).toBeGreaterThanOrEqual(headerBottom);
+  });
+}
+
 test("in forced colors mode the selected day and the current page keep an outline", async ({
   page,
 }) => {
