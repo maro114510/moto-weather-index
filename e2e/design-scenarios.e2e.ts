@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 /**
  * The browser runs the built application served the way production serves it.
@@ -255,6 +255,114 @@ test("following a navigation link moves focus to the heading, a first load does 
 
   await expect(heading).toHaveText("現在地の設定");
   await expect(heading).toBeFocused();
+});
+
+/** WCAG 1.4.11 asks 3:1 of a control's boundary and of a state indicator. */
+const MIN_BOUNDARY_CONTRAST = 3;
+
+/** The border against the first opaque background at or above the element. */
+async function borderContrast(target: Locator): Promise<number> {
+  return target.evaluate((element) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("no 2d canvas");
+    // The canvas turns any CSS color syntax into 8-bit sRGB.
+    const rgba = (css: string) => {
+      context.clearRect(0, 0, 1, 1);
+      context.fillStyle = css;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+      return { r, g, b, a: a / 255 };
+    };
+    let background = { r: 255, g: 255, b: 255, a: 1 };
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      const color = rgba(getComputedStyle(node).backgroundColor);
+      if (color.a === 1) {
+        background = color;
+        break;
+      }
+    }
+    const border = rgba(getComputedStyle(element).borderTopColor);
+    const over = (top: number, bottom: number) =>
+      top * border.a + bottom * (1 - border.a);
+    const luminance = (c: { r: number; g: number; b: number }) => {
+      const linear = (v: number) => {
+        const s = v / 255;
+        return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
+    };
+    const drawn = luminance({
+      r: over(border.r, background.r),
+      g: over(border.g, background.g),
+      b: over(border.b, background.b),
+    });
+    const base = luminance(background);
+    return (Math.max(drawn, base) + 0.05) / (Math.min(drawn, base) + 0.05);
+  });
+}
+
+test("the search input's border stands out from its background", async ({
+  page,
+}) => {
+  await page.goto("/search");
+
+  const contrast = await borderContrast(
+    page.getByRole("searchbox", { name: "地名" }),
+  );
+
+  expect(contrast).toBeGreaterThanOrEqual(MIN_BOUNDARY_CONTRAST);
+});
+
+test("the date and hour selects' borders stand out from their background", async ({
+  page,
+}) => {
+  const hakone = { name: "箱根町", latitude: 35.2326, longitude: 139.1069 };
+  await stubApi(page, {
+    "/api/places": () => ({ places: [hakone] }),
+    "/api/index": () => index({ place: hakone }),
+  });
+  await page.goto("/search");
+  await page.getByRole("searchbox", { name: "地名" }).fill("箱根");
+  await page.getByRole("button", { name: "検索" }).click();
+  await page.getByRole("button", { name: /箱根町/ }).click();
+
+  const date = await borderContrast(page.getByLabel("日付"));
+  const hour = await borderContrast(page.getByLabel("時刻"));
+
+  expect(date).toBeGreaterThanOrEqual(MIN_BOUNDARY_CONTRAST);
+  expect(hour).toBeGreaterThanOrEqual(MIN_BOUNDARY_CONTRAST);
+});
+
+test("the selected calendar day's border stands out from its background", async ({
+  page,
+}) => {
+  await stubApi(page, {
+    "/api/horizon": () => ({
+      place,
+      days: Array.from({ length: 7 }, (_, i) =>
+        index({
+          target: {
+            type: "day",
+            date: new Date(Date.UTC(2026, 10, 20 + i))
+              .toISOString()
+              .slice(0, 10),
+          },
+        }),
+      ),
+    }),
+  });
+  await page.goto("/calendar");
+
+  const contrast = await borderContrast(
+    page
+      .getByRole("list", { name: "1週間の指数" })
+      .getByRole("button", { pressed: true }),
+  );
+
+  expect(contrast).toBeGreaterThanOrEqual(MIN_BOUNDARY_CONTRAST);
 });
 
 const ROUTES = [
