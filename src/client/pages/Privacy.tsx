@@ -69,7 +69,7 @@ export function PrivacyPage() {
 
       <section className={section}>
         <h2 className={h2}>6. お問い合わせ</h2>
-        <p className="text-slate-700 leading-relaxed">
+        <p className="[overflow-wrap:anywhere] text-slate-700 leading-relaxed">
           お問い合わせ先メールアドレス：atsuki.nohira@stelzen.dev
         </p>
       </section>
