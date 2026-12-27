@@ -22,15 +22,17 @@ jobs:
       contents: read
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
       - name: Run agent
-        uses: pullfrog/pullfrog@v0
+        uses: pullfrog/pullfrog@a1ace03557303474d30e000ea935257c1af367c3 # v0.1.207
         with:
           prompt: ${{ inputs.prompt }}
         env:
+          # Without this, the action runs the newest 0.1.x from npm, not the pinned release.
+          PULLFROG_EXACT_VERSION: "1"
           # add at least one provider API key
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
