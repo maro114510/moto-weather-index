@@ -21,7 +21,10 @@ concurrency:
 
 jobs:
   automerge:
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    # A merged dependency reaches production without any further gate, so a person merges Bun updates.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      !startsWith(github.head_ref, 'dependabot/bun/')
     uses: maro114510/dependabot-auto-merge/.github/workflows/auto-merge.yml@849300b1f0e2d45c549bc87b2a2fae73e16b43cb0899517d177ce84aa2648e76 # v1.0.0
     with:
       merge-method: squash
