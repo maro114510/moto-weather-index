@@ -3,50 +3,57 @@
 How to run the product for checking a merged feature, in an environment of its own.
 Riders use the web interface in a browser. The same server answers `/api/*`.
 
-Run everything in one shell session, from the root of a fresh checkout.
-[Bun](https://bun.sh/), Node.js, `curl`, and `lsof` must be on PATH. No credential is needed.
+Run every command from the root of a fresh checkout.
+[Bun](https://bun.sh/), Node.js, and `lsof` must be on PATH. No credential is needed.
+
+Everything the run writes stays in `node_modules/`, `dist/`, and `.wrangler/` of this checkout, all ignored by Git, so a fresh checkout starts from a known state and removing it leaves nothing behind.
 
 ## Start
 
 ```bash
 bun install --frozen-lockfile
 bun run build
-work="$(mktemp -d)"
-port="$(bun -e 'const s = Bun.serve({ port: 0, fetch: () => new Response() }); console.log(s.port); s.stop(true)')"
-bunx vite preview --host 127.0.0.1 --port "$port" --strictPort > "$work/server.log" 2>&1 &
-server=$!
-echo "$server $port $work"
+mkdir -p .wrangler/verify
+bun -e 'const s = Bun.serve({ port: 0, fetch: () => new Response() }); console.log(s.port); s.stop(true)' > .wrangler/verify/port
+nohup bunx vite preview --host 127.0.0.1 --port "$(cat .wrangler/verify/port)" --strictPort > .wrangler/verify/server.log 2>&1 &
+echo $! > .wrangler/verify/pid
 ```
 
 - The operating system picks a free port, and `--strictPort` makes the server fail instead of moving to another one. Never use port 4173, which the end-to-end tests use.
-- The server keeps its state only under `.wrangler/` in this checkout, so a fresh checkout starts from a known state.
-- Note the three printed values. A later shell session needs them to stop the server.
+- The build warns that the `build` option of `wrangler.toml` is ignored. That is expected.
 
 ## Ready, and the instance you started
 
 ```bash
-for _ in $(seq 1 60); do curl -fsS -o "$work/index.html" "http://127.0.0.1:$port/" 2>/dev/null && break; sleep 0.5; done
-cmp "$work/index.html" dist/client/index.html
-lsof -nP -t -iTCP:"$port" -sTCP:LISTEN
-curl -fsS "http://127.0.0.1:$port/healthcheck"
+bun -e '
+const url = `http://127.0.0.1:${(await Bun.file(".wrangler/verify/port").text()).trim()}`;
+for (let i = 0; i < 60 && !(await fetch(url).catch(() => null))?.ok; i++) await Bun.sleep(500);
+const same = (await (await fetch(url)).text()) === (await Bun.file("dist/client/index.html").text());
+console.log("page from this build:", same);
+console.log("API:", (await fetch(`${url}/api/places`)).headers.get("content-type"));
+'
+lsof -nP -t -iTCP:"$(cat .wrangler/verify/port)" -sTCP:LISTEN
+cat .wrangler/verify/pid
 ```
 
-The product is ready, and is the instance just started, when `cmp` prints nothing, `lsof` prints the noted server process, and the last command succeeds.
-Otherwise read `$work/server.log`, stop the server, and start again.
+The product is ready, and is the instance just started, when the output says `page from this build: true` and `API: application/json`, and the last two commands print the same process.
+Otherwise read `.wrangler/verify/server.log`, tear down, and start again.
 
 ## Use
 
 Open `http://127.0.0.1:<port>/` in a browser with a new, empty profile, because the interface keeps places and consent in the browser's storage.
 
-The repository's Playwright starts such a browser with each new context. Install its Chromium once with `bunx playwright install chromium`, keep the script in `$work`, and run it with Bun:
+The repository's Playwright starts such a browser with each new context. Install its Chromium once with `bunx playwright install chromium`, write a script such as this one to `.wrangler/verify/use.ts`, and run it with `bun .wrangler/verify/use.ts`:
 
 ```ts
-import { chromium } from "<checkout>/node_modules/@playwright/test/index.mjs";
+import { chromium } from "@playwright/test";
 
+const port = (await Bun.file(".wrangler/verify/port").text()).trim();
 const browser = await chromium.launch();
 const page = await (await browser.newContext()).newPage();
-await page.goto("http://127.0.0.1:<port>/");
-console.log(await page.title());
+await page.goto(`http://127.0.0.1:${port}/`);
+console.log(await page.getByRole("heading", { level: 1 }).innerText());
+await page.screenshot({ path: ".wrangler/verify/page.png" });
 await browser.close();
 ```
 
@@ -55,10 +62,9 @@ Place search and weather come live from the public Open-Meteo service, which is 
 ## Tear down
 
 ```bash
-pkill -P "$server"
-kill "$server"
-rm -rf "$work"
-lsof -nP -iTCP:"$port" -sTCP:LISTEN
+pkill -P "$(cat .wrangler/verify/pid)"
+kill "$(cat .wrangler/verify/pid)"
+lsof -nP -iTCP:"$(cat .wrangler/verify/port)" -sTCP:LISTEN
 ```
 
-The last command prints nothing once the server is gone. `node_modules/`, `dist/`, and `.wrangler/` stay inside the checkout and go away with it.
+The last command prints nothing once the server is gone.
