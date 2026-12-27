@@ -8,9 +8,13 @@ updates:
     open-pull-requests-limit: 5
     assignees:
       - "maro114510"
+    cooldown:
+      default-days: 5
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
     assignees:
       - "maro114510"
+    cooldown:
+      default-days: 5
