@@ -6,7 +6,7 @@ Riders use the web interface in a browser. The same server answers `/api/*`.
 Run every command from the root of a fresh checkout.
 [Bun](https://bun.sh/), Node.js, and `lsof` must be on PATH. No credential is needed.
 
-Everything the run writes stays in `node_modules/`, `dist/`, and `.wrangler/` of this checkout, all ignored by Git, so a fresh checkout starts from a known state and removing it leaves nothing behind.
+Everything the run writes stays in `node_modules/`, `dist/`, and `.wrangler/` of this checkout, all ignored by Git, so a fresh checkout starts from a known state. Outside it, only Bun and Playwright fill their own download caches, which hold nothing of the product.
 
 ## Start
 
@@ -30,6 +30,7 @@ const url = `http://127.0.0.1:${(await Bun.file(".wrangler/verify/port").text())
 for (let i = 0; i < 60 && !(await fetch(url).catch(() => null))?.ok; i++) await Bun.sleep(500);
 const same = (await (await fetch(url)).text()) === (await Bun.file("dist/client/index.html").text());
 console.log("page from this build:", same);
+// Without a query the API answers 400, which still shows that it runs.
 console.log("API:", (await fetch(`${url}/api/places`)).headers.get("content-type"));
 '
 lsof -nP -t -iTCP:"$(cat .wrangler/verify/port)" -sTCP:LISTEN
@@ -56,6 +57,8 @@ console.log(await page.getByRole("heading", { level: 1 }).innerText());
 await page.screenshot({ path: ".wrangler/verify/page.png" });
 await browser.close();
 ```
+
+The interface shows `読み込み中...` while it loads, so wait for the element you are checking before you judge the page or take a screenshot.
 
 Place search and weather come live from the public Open-Meteo service, which is only read. The values change with the time, and a failure there is a failure of the environment, not of the product.
 
