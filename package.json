@@ -32,7 +32,7 @@
     "@testing-library/user-event": "^14.6.13",
     "@types/bun": "^1.2.15",
     "@types/jest": "^30.0.0",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "better-typescript-lib": "^2.12.0",
