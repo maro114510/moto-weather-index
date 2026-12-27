@@ -22,6 +22,6 @@ concurrency:
 jobs:
   automerge:
     if: github.event.pull_request.user.login == 'dependabot[bot]'
-    uses: maro114510/dotfiles/.github/workflows/reusable-dependabot-auto-merge.yml@main
+    uses: maro114510/dotfiles/.github/workflows/reusable-dependabot-auto-merge.yml@fe9933d5e705b254f40a67db5e4d16dedec92688 # main
     with:
       merge-method: squash
